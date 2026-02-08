@@ -1,0 +1,118 @@
+[
+    {
+        "id": 1,
+        "name": "CES School - London",
+        "location": "United Kingdom, London",
+        "rating": 4.5,
+        "reviews": 12,
+        "image": "https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/ces.png",
+        "flag": "🇬🇧",
+        "price_per_week": 250,
+        "old_price": 280,
+        "tags": [
+            "Top Rated",
+            "10% OFF"
+        ]
+    },
+    {
+        "id": 2,
+        "name": "EC English - New York",
+        "location": "USA, New York",
+        "rating": 4.8,
+        "reviews": 34,
+        "image": "https://images.pexels.com/photos/313782/pexels-photo-313782.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/ec.png",
+        "flag": "🇺🇸",
+        "price_per_week": 400,
+        "tags": [
+            "Top Rated"
+        ]
+    },
+    {
+        "id": 3,
+        "name": "Stafford House - Toronto",
+        "location": "Canada, Toronto",
+        "rating": 4.6,
+        "reviews": 20,
+        "image": "https://images.pexels.com/photos/3748221/pexels-photo-3748221.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/stafford.png",
+        "flag": "🇨🇦",
+        "price_per_week": 350,
+        "tags": []
+    },
+    {
+        "id": 4,
+        "name": "Kaplan International - Dublin",
+        "location": "Ireland, Dublin",
+        "rating": 4.7,
+        "reviews": 28,
+        "image": "https://images.pexels.com/photos/1758531/pexels-photo-1758531.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/kaplan.png",
+        "flag": "🇮🇪",
+        "price_per_week": 300,
+        "old_price": 320,
+        "tags": [
+            "Special Offer"
+        ]
+    },
+    {
+        "id": 5,
+        "name": "Oxford House College",
+        "location": "Australia, Sydney",
+        "rating": 4.4,
+        "reviews": 15,
+        "image": "https://images.pexels.com/photos/219692/pexels-photo-219692.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/ohc.png",
+        "flag": "🇦🇺",
+        "price_per_week": 380,
+        "tags": [
+            "Best Value"
+        ]
+    },
+    {
+        "id": 6,
+        "name": "LSI - Brighton",
+        "location": "United Kingdom, Brighton",
+        "rating": 4.3,
+        "reviews": 10,
+        "image": "https://images.pexels.com/photos/8359223/pexels-photo-8359223.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/lsi.png",
+        "flag": "🇬🇧",
+        "price_per_week": 280,
+        "old_price": 350,
+        "tags": [
+            "20% OFF"
+        ]
+    },
+    {
+        "id": 7,
+        "name": "Goethe-Institut",
+        "location": "Germany, Berlin",
+        "rating": 4.9,
+        "reviews": 50,
+        "image": "https://images.pexels.com/photos/1319855/pexels-photo-1319855.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/goethe.png",
+        "flag": "🇩🇪",
+        "price_per_week": 220,
+        "tags": [
+            "Top Rated"
+        ]
+    },
+    {
+        "id": 8,
+        "name": "Malaca Instituto",
+        "location": "Spain, Malaga",
+        "rating": 4.8,
+        "reviews": 42,
+        "image": "https://images.pexels.com/photos/3769138/pexels-photo-3769138.jpeg?auto=compress&cs=tinysrgb&w=800",
+        "logo": "/assets/logos/malaca.png",
+        "flag": "🇪🇸",
+        "price_per_week": 260,
+        "old_price": 300,
+        "tags": [
+            "15% OFF",
+            "Summer Deal"
+        ]
+    }
+]
