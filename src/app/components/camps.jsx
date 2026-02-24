@@ -2,10 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLocationDot, faUser } from "@fortawesome/free-solid-svg-icons";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { formatCurrency, useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
+import { useCourseEnglishInteractions } from "@/lib/courseenglishInteractions";
 /* ---------- Dummy data ---------- */
 const PROGRAMS = [
   {
@@ -80,7 +83,25 @@ const GAP = 28; // px
 const AUTO_MS = 4000;
 
 /* ---------- Card ---------- */
-function ProgramCard({ program, style }) {
+function ProgramCard({ program, style, currency = "SAR", isArabic = false }) {
+  const { isInWishlist, isInCompare, toggleWishlist, toggleCompare } = useCourseEnglishInteractions();
+  const interactionType = "summer_camps";
+  const inWishlist = isInWishlist(interactionType, program.id);
+  const inCompare = isInCompare(interactionType, program.id);
+  const currencyIcon = "/assets/sar.svg";
+  const currencySymbol = currency === "GBP" ? "£" : null;
+  const priceText = String(program.priceFrom ?? "")
+    .replace(/^(SAR|GBP)\s*/i, "")
+    .replace(/^£\s*/i, "")
+    .trim();
+
+  const ageText = String(program.ageRange ?? "").trim();
+  const hasAgeUnit = /(year|years|سنة|سنوات|عام|أعوام)/i.test(ageText);
+  const ageWithUnit = ageText
+    ? hasAgeUnit
+      ? ageText
+      : `${ageText} ${isArabic ? "سنة" : "years"}`
+    : "";
   return (
     <article
       className="shrink-0 rounded-[24px] bg-white"
@@ -101,10 +122,15 @@ function ProgramCard({ program, style }) {
         {/* Heart icon */}
         <button
           type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleWishlist(interactionType, program.id);
+          }}
           className="absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md"
         >
           <Image
-            src="/assets/icons/heart-regular-black.svg"
+            src={inWishlist ? "/assets/icons/heart-fill-black.svg" : "/assets/icons/heart-regular-black.svg"}
             alt="Wishlist"
             width={18}
             height={18}
@@ -113,10 +139,15 @@ function ProgramCard({ program, style }) {
         </button>
         <button
           type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleCompare(interactionType, program.id);
+          }}
           className="absolute left-4 top-15 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md"
         >
           <Image
-            src="/assets/icons/compare.svg"
+            src={inCompare ? "/assets/icons/selected-blue.svg" : "/assets/icons/compare.svg"}
             alt="Compare"
             width={18}
             height={18}
@@ -128,7 +159,7 @@ function ProgramCard({ program, style }) {
       {/* Content */}
       <div className="px-6 pb-5">
         {/* Title */}
-        <h3 className="text-left text-[18px] font-extrabold leading-snug text-slate-900">
+        <h3 className="text-[18px] font-extrabold leading-snug text-slate-900">
           {program.title}
         </h3>
 
@@ -143,7 +174,7 @@ function ProgramCard({ program, style }) {
         {/* Age range */}
         <div className="mt-1 flex items-center gap-2 text-[13px] text-slate-600">
           <FontAwesomeIcon icon={faUser} className="text-[#1F63AE]" />
-          <span>{program.ageRange}</span>
+          <span>{ageWithUnit}</span>
         </div>
 
         {/* Description */}
@@ -153,11 +184,16 @@ function ProgramCard({ program, style }) {
 
         {/* Price */}
         <div className="mt-4 text-[14px] text-slate-700">
-          <span className="text-slate-600">From </span>
-          <span className="font-bold text-slate-900">
-            {program.priceFrom}
+          <span className="text-slate-600">{isArabic ? "ابتداءً من " : "From "}</span>
+          <span className="inline-flex items-center gap-1 font-bold text-slate-900">
+            {currencySymbol ? (
+              <span>{currencySymbol}</span>
+            ) : (
+              <img src={currencyIcon} alt={currency} className="h-4 w-4 invert" />
+            )}
+            <span>{priceText}</span>
           </span>
-          <span className="text-slate-600"> / week</span>
+          <span className="text-slate-600">{isArabic ? " / أسبوع" : " / week"}</span>
         </div>
       </div>
     </article>
@@ -165,8 +201,37 @@ function ProgramCard({ program, style }) {
 }
 
 /* ---------- Slider ---------- */
-export default function SummerProgramsSlider({ programs = PROGRAMS }) {
+export default function SummerProgramsSlider({ programs: fallbackPrograms = PROGRAMS }) {
   const viewportRef = useRef(null);
+  const { data } = useApi("/courseenglish/home/summer");
+  const { data: cmsData } = useApi("/courseenglish/home/cms");
+  const { currency, language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const cms = cmsData?.home?.[language]?.summer ?? cmsData?.home?.en?.summer;
+  const heading = cms?.heading || (isArabic ? "المخيمات الصيفية" : "Summer Programs");
+  const ctaText = cms?.cta_text || (isArabic ? "عرض كل البرامج" : "View all programs");
+  const ctaUrl = cms?.cta_url || "/summer-programs";
+  const programs = useMemo(() => {
+    const apiPrograms = data?.summer_camps ?? [];
+    if (!apiPrograms.length) return fallbackPrograms;
+    return apiPrograms.map((camp) => ({
+      id: camp.id,
+      title: isArabic ? camp.ar_title || camp.ar_name || camp.title || camp.name : camp.title || camp.name || camp.ar_title,
+      city: isArabic ? camp.city_ar_name || camp.city : camp.city || camp.city_ar_name,
+      country: isArabic ? camp.country_ar_name || camp.country : camp.country || camp.country_ar_name,
+      ageRange: camp.age_range,
+      description: isArabic
+        ? camp.ar_description || camp.description || ""
+        : camp.description || camp.ar_description || "",
+      priceFrom: formatCurrency(
+        currency === "SAR"
+          ? camp.price_from_sar ?? camp.price_from_gbp ?? camp.price_from
+          : camp.price_from_gbp ?? camp.price_from_sar ?? camp.price_from,
+        currency
+      ),
+      image: camp.image || "/assets/hero.png",
+    }));
+  }, [data, fallbackPrograms, currency, isArabic]);
   const [cardW, setCardW] = useState(0);
   const [index, setIndex] = useState(0);
 
@@ -262,10 +327,11 @@ export default function SummerProgramsSlider({ programs = PROGRAMS }) {
     setIndex((i) => (i + 1 > maxIndex ? 0 : i + 1));
   };
 
+  const dir = isArabic ? 1 : -1;
   const trackStyle = {
     gap: `${GAP}px`,
     width: cardW ? `${len * cardW + (len - 1) * GAP}px` : "auto",
-    transform: `translateX(-${index * (cardW + GAP)}px)`,
+    transform: `translateX(${dir * index * (cardW + GAP)}px)`,
     transition: "transform 500ms ease",
   };
 
@@ -280,19 +346,19 @@ export default function SummerProgramsSlider({ programs = PROGRAMS }) {
         {/* Heading */}
                 <div className="hidden md:block text-center">
                   <h2 className="py-4 text-3xl font-extrabold text-slate-900 sm:text-4xl">
-                    Summer Programs
+                    {heading}
                   </h2>
                 </div>
                 <div className="md:hidden my-4 flex items-center justify-between md:hidden">
                   <div className="flex px-4 text-center">
                     <h2 className="text-2xl font-extrabold leading-snug text-slate-900">
-                      Summer Programs
+                      {heading}
                     </h2>
                   </div>
                   <div className="flex items-center text-md font-semibold text-[#1F63AE]">
-                    <button type="button" className="pb-1">
-                      All Camps
-                    </button>
+                    <Link href={ctaUrl} className="pb-1">
+                      {ctaText}
+                    </Link>
                     <div className="text-lg">
                       <FontAwesomeIcon icon={faChevronRight} />
                     </div>
@@ -349,6 +415,8 @@ export default function SummerProgramsSlider({ programs = PROGRAMS }) {
                   key={program.id}
                   program={program}
                   style={cardStyle}
+                  currency={currency}
+                  isArabic={isArabic}
                 />
               ))}
             </div>
@@ -357,12 +425,12 @@ export default function SummerProgramsSlider({ programs = PROGRAMS }) {
 
         {/* All programs button */}
         <div className="mt-10 flex justify-center">
-          <button
-            type="button"
+          <Link
+            href={ctaUrl}
             className="hidden md:block rounded-full bg-[#1F63AE] px-8 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-[#175093]"
           >
-            View all programs
-          </button>
+            {ctaText}
+          </Link>
         </div>
       </div>
     </section>

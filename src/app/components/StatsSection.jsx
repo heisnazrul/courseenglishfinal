@@ -2,27 +2,53 @@
 "use client";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faUserGraduate,
-  faUniversity,
-} from "@fortawesome/free-solid-svg-icons";
+import { faUserGraduate, faUniversity } from "@fortawesome/free-solid-svg-icons";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 export default function StatsSection() {
+  const { data } = useApi("/courseenglish/home/cms");
+  const { language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const stats = data?.home?.[language]?.stats ?? data?.home?.en?.stats;
+  const statsMobile =
+    data?.home?.[language]?.stats_mobile ??
+    data?.home?.en?.stats_mobile ??
+    stats;
+
+  const heading =
+    stats?.heading || (isArabic ? "إنجازاتنا بالأرقام" : "Our achievements in numbers");
+  const body =
+    stats?.body ||
+    (isArabic
+      ? "بفضل شركائنا الموثوقين والمؤسسات التعليمية الرائدة حول العالم، ساعدنا آلاف الطلاب على تحقيق حلمهم في تعلم الإنجليزية."
+      : "Thanks to our trusted partners and leading educational institutions around the world, we’ve helped thousands of students achieve their dream of learning English in accredited international environments.");
+
+  const items = stats?.items || [];
+  const mobileItems = statsMobile?.items || items;
+
+  const headingMobile =
+    statsMobile?.heading || heading;
+  const bodyMobile =
+    statsMobile?.body || body;
+
+  const labelFor = (item, fallbackEn, fallbackAr) =>
+    isArabic
+      ? item?.ar_label || item?.label || fallbackAr || fallbackEn
+      : item?.label || item?.ar_label || fallbackEn || fallbackAr;
+
   return (
     <section className="w-full bg-white">
       {/* ===== DESKTOP / LARGE ===== */}
       <div className="hidden md:block">
         <div className="mx-auto flex items-center justify-between gap-16 px-4 md:px-20 lg:px-28 xl:px-40 py-16">
           {/* Heading + description (LTR mirror of Arabic) */}
-          <div className="max-w-xl text-left">
+          <div className="max-w-xl">
             <h2 className="text-3xl lg:text-6xl font-extrabold tracking-tight text-slate-900">
-              Our achievements in numbers
+              {heading}
             </h2>
             <p className="mt-3 text-sm lg:text-base text-slate-600 leading-relaxed">
-              Thanks to our trusted partners and leading educational
-              institutions around the world, we’ve helped thousands of students
-              achieve their dream of learning English in accredited
-              international environments.
+              {body}
             </p>
           </div>
 
@@ -31,21 +57,28 @@ export default function StatsSection() {
             {/* +15,000 students */}
             <div>
               <p className="text-4xl lg:text-5xl font-extrabold text-[#135FAE]">
-                +15,000
+                {items[0]?.value || "+15,000"}
               </p>
               <p className="mt-2 max-w-xs text-sm lg:text-base text-slate-700 leading-snug">
-                Students enrolled in accredited English programs abroad
+                {labelFor(
+                  items[0],
+                  "Students enrolled in accredited English programs abroad",
+                  "طلاب ملتحقون ببرامج إنجليزية معتمدة بالخارج"
+                )}
               </p>
             </div>
 
             {/* +50 universities */}
             <div>
               <p className="text-4xl lg:text-5xl font-extrabold text-[#135FAE]">
-                +50
+                {items[1]?.value || "+50"}
               </p>
               <p className="mt-2 max-w-xs text-sm lg:text-base text-slate-700 leading-snug">
-                Partner universities offering accredited English study programs
-                abroad
+                {labelFor(
+                  items[1],
+                  "Partner universities offering accredited English study programs abroad",
+                  "جامعات شريكة تقدم برامج دراسة اللغة الإنجليزية بالخارج"
+                )}
               </p>
             </div>
           </div>
@@ -57,7 +90,7 @@ export default function StatsSection() {
         <div className="mx-auto w-full  px-4">
           {/* Mobile heading (centered, 2 lines like design) */}
           <h2 className="text-center text-2xl font-extrabold leading-snug text-slate-900">
-            Our achievements and accreditations
+            {headingMobile}
           </h2>
 
           {/* Cards row */}
@@ -69,9 +102,11 @@ export default function StatsSection() {
                   <FontAwesomeIcon icon={faUserGraduate} className="h-4 w-4" />
                 </span>
               </div>
-              <p className="text-lg text-slate-600">Students</p>
+              <p className="text-lg text-slate-600">
+                {labelFor(mobileItems[0], "Students", "طالب وطالبة")}
+              </p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
-                +15,000
+                {mobileItems[0]?.value || items[0]?.value || "+15,000"}
               </p>
             </div>
 
@@ -82,9 +117,11 @@ export default function StatsSection() {
                   <FontAwesomeIcon icon={faUniversity} className="h-4 w-4" />
                 </span>
               </div>
-              <p className="text-lg text-slate-600">Partner universities</p>
+              <p className="text-lg text-slate-600">
+                {labelFor(mobileItems[1], "Partner universities", "شراكة مع جامعات")}
+              </p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
-                +50
+                {mobileItems[1]?.value || items[1]?.value || "+50"}
               </p>
             </div>
           </div>

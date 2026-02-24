@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLocationDot, faCertificate } from "@fortawesome/free-solid-svg-icons";
+import { useCourseEnglishInteractions } from "@/lib/courseenglishInteractions";
 
 const TOKENS = {
     border: "#E4EDF8",
@@ -10,7 +11,19 @@ const TOKENS = {
     primaryShadow: "0 4px 12px rgba(31,99,174,.35)",
 };
 
-export default function ProfessionalCourseCard({ course }) {
+export default function ProfessionalCourseCard({ course, isArabic = false, variant = "default", onRemove }) {
+    const { isInWishlist, isInCompare, toggleWishlist, toggleCompare } = useCourseEnglishInteractions();
+    const interactionType = "training_courses";
+    const inWishlist = isInWishlist(interactionType, course.id);
+    const inCompare = isInCompare(interactionType, course.id);
+    const isSar = (course.currency || "GBP") === "SAR";
+    const amount =
+        course.priceValue !== undefined && course.priceValue !== null
+            ? Number(course.priceValue).toLocaleString("en-GB", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+              })
+            : null;
     return (
         <article
             className="rounded-[24px] bg-white transition hover:shadow-lg"
@@ -31,10 +44,20 @@ export default function ProfessionalCourseCard({ course }) {
                 {/* wishlist heart */}
                 <button
                     type="button"
+                    onClick={async (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (variant === "wishlist" && onRemove) {
+                            const ok = await onRemove(course.id, "training_courses");
+                            if (!ok) await toggleWishlist(interactionType, course.id);
+                        } else {
+                            await toggleWishlist(interactionType, course.id);
+                        }
+                    }}
                     className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md transition hover:bg-red-50 hover:text-red-500"
                 >
                     <Image
-                        src="/assets/icons/heart-regular-black.svg"
+                        src={inWishlist ? "/assets/icons/heart-fill-black.svg" : "/assets/icons/heart-regular-black.svg"}
                         alt="Wishlist"
                         width={18}
                         height={18}
@@ -43,10 +66,15 @@ export default function ProfessionalCourseCard({ course }) {
                 </button>
                 <button
                     type="button"
+                    onClick={async (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        await toggleCompare(interactionType, course.id);
+                    }}
                     className="absolute right-3 top-15 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md transition hover:bg-blue-50 hover:text-blue-500"
                 >
                     <Image
-                        src="/assets/icons/compare.svg"
+                        src={inCompare ? "/assets/icons/selected-blue.svg" : "/assets/icons/compare.svg"}
                         alt="Compare"
                         width={18}
                         height={18}
@@ -77,20 +105,39 @@ export default function ProfessionalCourseCard({ course }) {
                 </div>
 
                 {/* course title */}
-                <h3 className="mt-2 text-left text-[18px] font-extrabold leading-snug text-slate-900 line-clamp-2 min-h-[50px]">
+                <h3 className="mt-2 text-[18px] font-extrabold leading-snug text-slate-900 line-clamp-2 min-h-[50px]">
                     {course.title}
                 </h3>
 
                 {/* price row (LTR) */}
                 <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
                     <div className="text-[14px] text-slate-700">
-                        {course.price && (
+                        {amount !== null && (
                             <>
-                                <span className="text-slate-500">Starting from </span>
-                                <span className="font-bold text-slate-900">{course.price}</span>
+                                <span className="text-slate-500">
+                                    {isArabic ? "ابتداءً من " : "Starting from "}
+                                </span>
+                                <span className="inline-flex items-center gap-1 font-bold text-slate-900">
+                                    {isSar ? (
+                                        <Image
+                                            src="/assets/sar.svg"
+                                            alt="SAR"
+                                            width={16}
+                                            height={16}
+                                            className="h-4 w-4 invert"
+                                        />
+                                    ) : (
+                                        <span>£</span>
+                                    )}
+                                    <span>{amount}</span>
+                                </span>
                             </>
                         )}
-                        {!course.price && <span className="font-bold text-slate-900">Enquire for Price</span>}
+                        {amount === null && (
+                            <span className="font-bold text-slate-900">
+                                {isArabic ? "يرجى الاستفسار عن السعر" : "Enquire for Price"}
+                            </span>
+                        )}
                     </div>
                     <span className="text-xs font-bold text-slate-400">{course.duration}</span>
                 </div>

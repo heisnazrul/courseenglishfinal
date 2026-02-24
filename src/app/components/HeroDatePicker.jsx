@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronDown, faChevronLeft, faChevronRight, faCalendarAlt } from "@fortawesome/free-solid-svg-icons";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = [
@@ -10,12 +11,49 @@ const MONTHS = [
     "July", "August", "September", "October", "November", "December"
 ];
 
-export default function HeroDatePicker({ label, placeholder }) {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfDay(date) {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
+function getMinSelectableDate() {
+    const today = startOfDay(new Date());
+    return new Date(today.getTime() + 7 * DAY_MS);
+}
+
+function getDefaultMondayAfterTenDays() {
+    const base = startOfDay(new Date(new Date().getTime() + 10 * DAY_MS));
+    const day = base.getDay(); // 0 Sun ... 1 Mon
+    const add = (8 - day) % 7; // next Monday (or today if Monday)
+    return new Date(base.getTime() + add * DAY_MS);
+}
+
+function isSelectableDate(date, minDate) {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+        return false;
+    }
+    const normalized = startOfDay(date);
+    return normalized.getDay() === 1 && normalized >= minDate;
+}
+
+export default function HeroDatePicker({ label, placeholder, selectedDate, onSelect }) {
+    const { isArabic } = useCourseEnglishSettings();
     const [isOpen, setIsOpen] = useState(false);
-    const [selectedDate, setSelectedDate] = useState(null);
-    const [currentMonth, setCurrentMonth] = useState(new Date());
+    const [internalSelectedDate, setInternalSelectedDate] = useState(() => getDefaultMondayAfterTenDays());
+    const [currentMonth, setCurrentMonth] = useState(() => getDefaultMondayAfterTenDays());
 
     const dropdownRef = useRef(null);
+    const autoInitRef = useRef(false);
+
+    const isControlled = typeof selectedDate !== 'undefined';
+    const fallbackDate = getDefaultMondayAfterTenDays();
+    const minSelectableDate = getMinSelectableDate();
+    const controlledDate = isSelectableDate(selectedDate, minSelectableDate) ? selectedDate : null;
+    const internalDate = isSelectableDate(internalSelectedDate, minSelectableDate) ? internalSelectedDate : fallbackDate;
+    const dateToRender = isControlled ? (controlledDate || fallbackDate) : internalDate;
 
     useEffect(() => {
         function handleClickOutside(event) {
@@ -27,12 +65,35 @@ export default function HeroDatePicker({ label, placeholder }) {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    useEffect(() => {
+        if (!isControlled) return;
+        if (isSelectableDate(selectedDate, minSelectableDate)) return;
+        if (!onSelect || autoInitRef.current) return;
+        autoInitRef.current = true;
+        onSelect(fallbackDate);
+    }, [isControlled, selectedDate, onSelect, fallbackDate, minSelectableDate]);
+
     const getDaysInMonth = (date) => {
         return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
     };
 
     const getFirstDayOfMonth = (date) => {
         return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+    };
+
+    const handleDateClick = (date) => {
+        const day = date.getDay();
+        const normalized = startOfDay(date);
+        if (day !== 1 || normalized < minSelectableDate) {
+            return;
+        }
+        if (!isControlled) {
+            setInternalSelectedDate(date);
+        }
+        setIsOpen(false);
+        if (onSelect) {
+            onSelect(date);
+        }
     };
 
     const generateDays = () => {
@@ -48,8 +109,11 @@ export default function HeroDatePicker({ label, placeholder }) {
         // Days of current month
         for (let i = 1; i <= daysInMonth; i++) {
             const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), i);
-            const isSelected = selectedDate && date.toDateString() === selectedDate.toDateString();
+            const isSelected = dateToRender && date.toDateString() === dateToRender.toDateString();
             const isToday = new Date().toDateString() === date.toDateString();
+            const isMonday = date.getDay() === 1;
+            const isBeforeMin = startOfDay(date) < minSelectableDate;
+            const isDisabled = !isMonday || isBeforeMin;
 
             days.push(
                 <button
@@ -58,11 +122,10 @@ export default function HeroDatePicker({ label, placeholder }) {
                     className={`h-10 w-10 rounded-full text-sm font-semibold transition flex items-center justify-center
                     ${isSelected ? 'bg-[#0057B7] text-white shadow-md' : 'text-slate-700 hover:bg-slate-100'}
                     ${isToday && !isSelected ? 'text-[#0057B7] ring-1 ring-[#0057B7]' : ''}
+                    ${isDisabled ? 'opacity-30 cursor-not-allowed hover:bg-transparent' : ''}
                 `}
-                    onClick={() => {
-                        setSelectedDate(date);
-                        setIsOpen(false);
-                    }}
+                    disabled={isDisabled}
+                    onClick={() => handleDateClick(date)}
                 >
                     {i}
                 </button>
@@ -88,26 +151,28 @@ export default function HeroDatePicker({ label, placeholder }) {
         <div className="relative w-full" ref={dropdownRef}>
             {/* Trigger */}
             <div
-                className={`cursor-pointer rounded-xl border ${isOpen ? 'border-blue-300 ring-2 ring-blue-100' : 'border-[#E1E8F0]'} bg-white px-6 py-4 transition hover:border-blue-300`}
+                className={`cursor-pointer rounded-xl border ${isOpen ? 'border-blue-300 ring-2 ring-blue-100' : 'border-[#E1E8F0]'} bg-white px-4 py-4 sm:px-6 transition hover:border-blue-300`}
                 onClick={() => setIsOpen(!isOpen)}
             >
                 <div className="flex justify-between items-center">
-                    <div>
-                        <p className="text-lg font-semibold text-slate-700">{label}</p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                            {!selectedDate && <FontAwesomeIcon icon={faCalendarAlt} className="text-slate-400 text-sm" />}
-                            <p className="text-md text-slate-500 truncate">
-                                {formatDate(selectedDate) || placeholder}
+                    <div className="min-w-0">
+                        <p className="truncate whitespace-nowrap text-[13px] font-semibold text-slate-700 sm:text-sm">{label}</p>
+                        <div className="mt-1 flex items-center gap-2">
+                            {!dateToRender && <FontAwesomeIcon icon={faCalendarAlt} className="h-4 w-4 text-slate-400" />}
+                            <p className="truncate whitespace-nowrap text-[13px] text-slate-500 sm:text-sm">
+                                {formatDate(dateToRender) || placeholder}
                             </p>
                         </div>
                     </div>
-                    <FontAwesomeIcon icon={faChevronDown} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                    <FontAwesomeIcon icon={faChevronDown} className={`shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                 </div>
             </div>
 
             {/* Calendar Dropdown */}
             {isOpen && (
-                <div className="absolute left-0 top-full z-[100] mt-2 w-full min-w-[320px] origin-top-left rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-200">
+                <div
+                    className={`absolute ${isArabic ? 'left-0 right-auto origin-top-right' : 'right-0 left-auto origin-top-left'} top-full z-[100] mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-200 sm:w-[340px]`}
+                >
 
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
@@ -123,7 +188,7 @@ export default function HeroDatePicker({ label, placeholder }) {
                     </div>
 
                     {/* Days Header */}
-                    <div className="grid grid-cols-7 mb-2 text-center">
+                    <div className="grid grid-cols-7 mb-2 ">
                         {DAYS.map(day => (
                             <div key={day} className="text-xs font-bold text-slate-400 uppercase tracking-wider h-8 flex items-center justify-center">
                                 {day}

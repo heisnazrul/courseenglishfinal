@@ -1,44 +1,67 @@
+"use client";
+
+import { useMemo } from "react";
 import Link from "next/link";
 import ProfessionalCoursesHero from "@/app/components/ProfessionalCoursesHero";
 import LanguageInstitutesSidebar from "@/app/components/LanguageInstitutesSidebar";
 import ProfessionalCourseCard from "@/app/components/ProfessionalCourseCard";
+import SortDropdown from "@/app/components/SortDropdown";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
-// Import mock data
+// Fallback mock data
 import professionalCourses from "@/data/mocks/professionalCourses.json";
 
 export default function ProfessionalCoursesPage() {
+    const { data, loading } = useApi("/courseenglish/training-and-professional-courses");
+    const { data: cmsData } = useApi("/courseenglish/training-and-professional-courses/cms");
+    const { currency, language, isArabic } = useCourseEnglishSettings();
+
+    const cms = cmsData?.[language] || cmsData?.en || {};
+    const heroCms = cms?.hero || {};
+    const resultsCms = cms?.results || {};
+    const loadMoreCms = cms?.load_more || {};
+
+    const courses = useMemo(() => {
+        const apiCourses = data?.training_courses ?? [];
+        if (!apiCourses.length) return professionalCourses;
+        return apiCourses.map((course) => ({
+            id: course.id,
+            title: (isArabic ? course.ar_title : course.title) || course.name,
+            provider: (isArabic ? course.provider_ar_name : course.provider) || course.provider,
+            providerAr: course.provider_ar_name,
+            subject: (isArabic ? course.category_ar_name : course.category) || course.category,
+            category: (isArabic ? course.category_ar_name : course.category) || course.category,
+            subjectAr: course.category_ar_name,
+            duration: course.duration,
+            location: course.location,
+            priceValue:
+                currency === "SAR"
+                    ? course.price_sar ?? course.price_gbp ?? course.price
+                    : course.price_gbp ?? course.price_sar ?? course.price,
+            currency,
+            image: course.image || "/assets/hero.png",
+        }));
+    }, [data, currency, isArabic]);
+
     return (
-        <main dir="ltr" className="min-h-screen bg-[#F0F7FC]">
-            <ProfessionalCoursesHero />
+        <main className="min-h-screen bg-[#F0F7FC]">
+            <ProfessionalCoursesHero cms={heroCms} />
 
             <div className="container mx-auto px-4 py-8">
-
                 {/* Header / Stats */}
-                <div className="mb-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200/60 pb-6 md:flex-row md:items-end">
+                <div className="relative z-20 mb-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200/60 pb-6 md:flex-row md:items-end">
                     <div>
                         <h2 className="text-2xl font-extrabold text-[#0F172A] md:text-3xl">
-                            {professionalCourses.length} professional courses available
+                            {data?.total ?? courses.length} {resultsCms.count_label || "professional courses available"}
                         </h2>
-                        <p className="mt-2 text-base font-medium text-slate-500">Step 1: Choose the right course for your career</p>
+                        <p className="mt-2 text-base font-medium text-slate-500">
+                            {resultsCms.step_label || "Step 1: Choose the right course for your career"}
+                        </p>
                     </div>
 
                     {/* Sort Dropdown */}
-                    <div className="flex items-center gap-3">
-                        <span className="text-sm font-medium text-slate-500">Sort by:</span>
-                        <div className="relative">
-                            <select className="appearance-none rounded-lg border border-gray-200 bg-white pl-4 pr-10 py-2.5 text-sm font-bold text-slate-700 shadow-sm outline-none transition hover:border-[#0057B7] focus:border-[#0057B7] focus:ring-1 focus:ring-[#0057B7]">
-                                <option>Most Popular</option>
-                                <option>Price: Low to High</option>
-                                <option>Price: High to Low</option>
-                                <option>Rating</option>
-                            </select>
-                            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="h-4 w-4">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
+                    <SortDropdown />
                 </div>
 
                 {/* Main Content Grid */}
@@ -50,21 +73,29 @@ export default function ProfessionalCoursesPage() {
 
                     {/* Cards Grid - 3 Columns */}
                     <div className="lg:col-span-3">
-                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                            {professionalCourses.map((course) => (
-                                <ProfessionalCourseCard key={course.id} course={course} />
-                            ))}
-                        </div>
+                        {loading ? (
+                            <div className="flex justify-center py-20">
+                                <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0057B7] border-t-transparent" />
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                                {courses.map((course) => (
+                                    <ProfessionalCourseCard key={course.id} course={course} isArabic={isArabic} />
+                                ))}
+                            </div>
+                        )}
 
                         {/* Load More Button */}
-                        <div className="mt-12 flex justify-center">
-                            <button className="flex items-center gap-2 rounded-full border-2 border-[#0057B7] bg-transparent px-8 py-3 font-bold text-[#0057B7] transition hover:bg-[#0057B7] hover:text-white">
-                                <span>Load More</span>
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                                </svg>
-                            </button>
-                        </div>
+                        {!loading && (
+                            <div className="mt-12 flex justify-center">
+                                <button className="flex items-center gap-2 rounded-full border-2 border-[#0057B7] bg-transparent px-8 py-3 font-bold text-[#0057B7] transition hover:bg-[#0057B7] hover:text-white">
+                                    <span>{loadMoreCms.text || "Load More"}</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

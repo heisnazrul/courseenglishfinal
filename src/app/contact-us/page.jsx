@@ -1,161 +1,226 @@
-import Link from 'next/link';
-import Image from 'next/image';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faMapMarkerAlt, faPhone, faEnvelope, faArrowRight } from '@fortawesome/free-solid-svg-icons';
-import { faFacebookF, faTwitter, faInstagram, faLinkedinIn, faYoutube, faTiktok } from '@fortawesome/free-brands-svg-icons';
-import LeadForm from '@/app/components/LeadForm';
-import companyData from '@/data/mocks/company.json';
+"use client";
 
-export const metadata = {
-  title: 'Contact Us | Pioneers Admissions',
-  description: 'Get in touch with our team. Visit our offices in London, Dubai, Delhi, and New York.',
+import { useMemo, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faChevronLeft,
+  faArrowUpRightFromSquare,
+  faEnvelope,
+  faPhone,
+} from "@fortawesome/free-solid-svg-icons";
+import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
+import { buildApiUrl, useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
+
+const FALLBACK = {
+  breadcrumb: { home: "Home", current: "Contact Us" },
+  title: "Contact Us",
+  cards: [
+    { icon: "phone", label: "Customer Service", value: "+966 55 487 9888", href: "tel:+966554879888" },
+    { icon: "whatsapp", label: "WhatsApp", value: "+966 55 487 9888", href: "https://wa.me/966554879888" },
+    { icon: "email", label: "Email Us", value: "Courseenglish@gmail.com", href: "mailto:Courseenglish@gmail.com" },
+  ],
+  form: {
+    title: "Or send us a message and we will get back to you quickly",
+    full_name_label: "Full Name",
+    full_name_placeholder: "Enter full name",
+    email_label: "Email",
+    email_placeholder: "Enter email",
+    message_label: "Message",
+    message_placeholder: "Write your message",
+    submit_text: "Send",
+    sending_text: "Sending...",
+    success_text: "Message sent successfully.",
+    fail_text: "Failed to send message. Please try again.",
+  },
+};
+
+const FALLBACK_AR = {
+  breadcrumb: { home: "الرئيسية", current: "اتصل بنا" },
+  title: "اتصل بنا",
+  cards: [
+    { icon: "phone", label: "تواصل مع خدمة العملاء", value: "+966 55 487 9888", href: "tel:+966554879888" },
+    { icon: "whatsapp", label: "تواصل بالواتساب", value: "+966 55 487 9888", href: "https://wa.me/966554879888" },
+    { icon: "email", label: "راسلنا على", value: "Courseenglish@gmail.com", href: "mailto:Courseenglish@gmail.com" },
+  ],
+  form: {
+    title: "أو يمكنك إرسال رسالة وسيتم الرد عليك في أسرع وقت",
+    full_name_label: "الاسم بالكامل",
+    full_name_placeholder: "ادخل الاسم بالكامل",
+    email_label: "البريد الالكتروني",
+    email_placeholder: "ادخل البريد الالكتروني",
+    message_label: "رسالتك",
+    message_placeholder: "رسالتك",
+    submit_text: "ارسال",
+    sending_text: "جاري الإرسال...",
+    success_text: "تم إرسال الرسالة بنجاح.",
+    fail_text: "تعذر إرسال الرسالة. حاول مرة أخرى.",
+  },
+};
+
+const iconByName = (name) => {
+  switch ((name || "").toLowerCase()) {
+    case "phone":
+      return faPhone;
+    case "whatsapp":
+      return faWhatsapp;
+    case "email":
+    default:
+      return faEnvelope;
+  }
 };
 
 export default function ContactPage() {
-  const content = companyData.contact;
-  const { hero, contact_info, offices } = content;
+  const { isArabic } = useCourseEnglishSettings();
+  const { data } = useApi("/courseenglish/contact-us");
+
+  const raw = isArabic ? data?.ar_content : data?.content;
+  const fallback = isArabic ? FALLBACK_AR : FALLBACK;
+  const t = {
+    ...fallback,
+    ...(raw || {}),
+    breadcrumb: { ...fallback.breadcrumb, ...(raw?.breadcrumb || {}) },
+    form: { ...fallback.form, ...(raw?.form || {}) },
+    cards: raw?.cards?.length ? raw.cards : fallback.cards,
+  };
+
+  const [form, setForm] = useState({
+    fullName: "",
+    email: "",
+    message: "",
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState({ type: "", text: "" });
+
+  const requiredMark = <span className="text-red-500">*</span>;
+
+  const firstName = useMemo(() => {
+    const name = (form.fullName || "").trim();
+    return name || "";
+  }, [form.fullName]);
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (!firstName || !form.email) return;
+
+    setSubmitting(true);
+    setStatus({ type: "", text: "" });
+    try {
+      const res = await fetch(buildApiUrl("/courseenglish/contact-us/submit"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          first_name: firstName,
+          email: form.email,
+          message: form.message,
+          subject: "Contact Us",
+        }),
+      });
+      if (!res.ok) throw new Error("submit_failed");
+      setForm({ fullName: "", email: "", message: "" });
+      setStatus({ type: "success", text: t.form.success_text });
+    } catch {
+      setStatus({ type: "error", text: t.form.fail_text });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <main className="pb-20 bg-white" dir="ltr">
-      {/* Hero */}
-      <header className="bg-[#003B5C] text-white py-24 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10 bg-black"></div>
-        <div className="container mx-auto px-4 relative z-10 text-center">
-          <span className="inline-block py-1 px-3 rounded-full bg-blue-500/20 border border-blue-400/30 backdrop-blur-sm text-blue-200 text-xs font-bold uppercase tracking-wider mb-6">
-            {hero.badge}
-          </span>
-          <h1 className="text-5xl md:text-6xl font-extrabold mb-6 tracking-tight">{hero.title}</h1>
-          <p className="text-xl text-blue-100 max-w-2xl mx-auto leading-relaxed">
-            {hero.description}
-          </p>
+    <main className="min-h-screen bg-[#EEF4FA] pb-16" dir={isArabic ? "rtl" : "ltr"}>
+      <section className="container mx-auto px-4 pt-14 md:pt-20">
+        <div className="mx-auto mb-8 flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2 text-sm text-slate-500 shadow-sm">
+          <span>{t.breadcrumb.home}</span>
+          <FontAwesomeIcon icon={faChevronLeft} className={`h-3 w-3 ${isArabic ? "rotate-180" : ""}`} />
+          <span>{t.breadcrumb.current}</span>
         </div>
-      </header>
+        <h1 className="mb-12 text-center text-4xl font-black text-[#102233] md:mb-20 md:text-6xl">{t.title}</h1>
+      </section>
 
-      {/* Offices Grid */}
-      <section className="py-24">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">Our Global Offices</h2>
-            <p className="text-gray-500 max-w-2xl mx-auto">
-              Visit us at one of our offices for a face-to-face consultation.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8">
-            {offices.map((office) => (
-              <div key={office.id} className="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col">
-                <div className="h-48 relative overflow-hidden bg-gray-100">
-                  <Image
-                    src={office.image}
-                    alt={office.city}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                    unoptimized
-                  />
-                  <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-gray-900 shadow-sm">
-                    {office.type}
-                  </div>
-                </div>
-                <div className="p-6 flex-1 flex flex-col">
-                  <h3 className="text-xl font-bold text-gray-900 mb-1">{office.city}</h3>
-                  <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider mb-4">{office.country}</p>
-
-                  <div className="space-y-3 mb-6 flex-1">
-                    <div className="flex items-start gap-3">
-                      <FontAwesomeIcon icon={faMapMarkerAlt} className="text-gray-400 mt-1 w-4" />
-                      <p className="text-sm text-gray-600 leading-snug">{office.address}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <FontAwesomeIcon icon={faPhone} className="text-gray-400 w-4" />
-                      <p className="text-sm text-gray-600">{office.phone}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <FontAwesomeIcon icon={faEnvelope} className="text-gray-400 w-4" />
-                      <p className="text-sm text-gray-600 break-all">{office.email}</p>
-                    </div>
-                  </div>
-
-                  <button
-                    className="w-full py-3 rounded-xl bg-gray-50 text-gray-900 font-bold text-sm hover:bg-[#003B5C] hover:text-white transition-all text-center flex items-center justify-center gap-2 group-hover:gap-3"
-                  >
-                    View Office Details <FontAwesomeIcon icon={faArrowRight} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+      <section className="container mx-auto my-4 px-4 md:my-20">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-10 xl:grid-cols-3">
+          {t.cards.map((card, idx) => (
+            <a
+              key={`${card.label}-${idx}`}
+              href={card.href || "#"}
+              target={(card.href || "").startsWith("http") ? "_blank" : undefined}
+              rel={(card.href || "").startsWith("http") ? "noopener noreferrer" : undefined}
+              className="rounded-3xl border border-[#D9E4EF] bg-white/75 px-8 py-8 text-center shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition hover:shadow-md md:min-h-[250px] md:px-10 md:py-10"
+            >
+              <FontAwesomeIcon icon={iconByName(card.icon)} className="mb-5 text-4xl font-bold text-[#1277BE] md:mb-10" />
+              <p className="mb-2 text-lg text-slate-700 md:mb-6 md:text-2xl">{card.label}</p>
+              <p
+                dir="ltr"
+                className={`mx-auto mb-4 max-w-full font-black leading-tight tracking-tight text-[#252B33] ${
+                  (card.value || "").includes("@") ? "break-all text-xl md:text-2xl" : "text-xl md:text-2xl"
+                }`}
+              >
+                {card.value}
+              </p>
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="mt-6 text-2xl text-slate-600" />
+            </a>
+          ))}
         </div>
       </section>
 
-      {/* General Enquiries & Form */}
-      <section className="py-24 bg-gray-50">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-20">
-            <div>
-              <span className="text-blue-600 font-bold tracking-wider uppercase text-sm mb-2 block">General Inquiries</span>
-              <h2 className="text-4xl font-extrabold text-gray-900 mb-6">Get in Touch</h2>
-              <p className="text-gray-500 text-lg mb-10 leading-relaxed">
-                {contact_info.description}
-              </p>
+      <section className="container mx-auto my-10 px-4 pt-10 md:my-20">
+        <h2 className="mb-8 text-center text-3xl font-extrabold leading-tight text-[#252B33] md:mb-20 md:text-4xl">
+          {t.form.title}
+        </h2>
 
-              <div className="space-y-8 mb-12">
-                <div className="flex gap-4">
-                  <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-xl flex-shrink-0">
-                    <FontAwesomeIcon icon={faEnvelope} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-gray-900 text-lg mb-1">Email Us</h4>
-                    <p className="text-gray-500 mb-1">For general questions and support:</p>
-                    <a href={`mailto:${contact_info.email}`} className="text-blue-600 font-semibold hover:underline text-lg">{contact_info.email}</a>
-                  </div>
-                </div>
-                <div className="flex gap-4">
-                  <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center text-green-600 text-xl flex-shrink-0">
-                    <FontAwesomeIcon icon={faPhone} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-gray-900 text-lg mb-1">Call Us</h4>
-                    <p className="text-gray-500 mb-1">Mon-Fri from 9am to 6pm:</p>
-                    <a href={`tel:${contact_info.phone}`} className="text-blue-600 font-semibold hover:underline text-lg">{contact_info.phone}</a>
-                  </div>
-                </div>
-              </div>
+        <form onSubmit={onSubmit} className="mx-auto max-w-6xl">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className="block">
+              <span className="mb-2 block text-lg font-semibold text-[#252B33] md:text-2xl">{t.form.full_name_label} {requiredMark}</span>
+              <input
+                type="text"
+                value={form.fullName}
+                onChange={(e) => setForm((prev) => ({ ...prev, fullName: e.target.value }))}
+                className="h-14 w-full rounded-2xl border border-[#1277BE] bg-white px-4 text-lg outline-none"
+                placeholder={t.form.full_name_placeholder}
+                required
+              />
+            </label>
 
-              <div>
-                <h4 className="font-bold text-gray-900 text-lg mb-4">Follow Us</h4>
-                <div className="flex gap-4">
-                  {contact_info.social_links.map((link) => {
-                    const p = (link.platform || '').toLowerCase();
-                    let icon = faFacebookF;
-                    if (p.includes('facebook')) icon = faFacebookF;
-                    else if (p.includes('twitter') || p.includes('x')) icon = faTwitter;
-                    else if (p.includes('instagram')) icon = faInstagram;
-                    else if (p.includes('linkedin')) icon = faLinkedinIn;
-                    else if (p.includes('youtube')) icon = faYoutube;
-                    else if (p.includes('tiktok')) icon = faTiktok;
-
-                    return (
-                      <a
-                        key={link.platform}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-12 h-12 rounded-full border border-gray-200 text-gray-400 flex items-center justify-center hover:bg-[#003B5C] hover:text-white hover:border-[#003B5C] transition-all duration-300 shadow-sm hover:shadow-lg"
-                        aria-label={link.platform}
-                      >
-                        <FontAwesomeIcon icon={icon} className="text-xl" />
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="w-full">
-              <LeadForm title="Send us a Message" />
-            </div>
+            <label className="block">
+              <span className="mb-2 block text-lg font-semibold text-[#252B33] md:text-2xl">{t.form.email_label} {requiredMark}</span>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+                className="h-14 w-full rounded-2xl border border-transparent bg-white px-4 text-lg outline-none"
+                placeholder={t.form.email_placeholder}
+                required
+              />
+            </label>
           </div>
-        </div>
+
+          <label className="mt-4 block">
+            <span className="mb-2 block text-lg font-semibold text-[#252B33] md:text-2xl">{t.form.message_label} {requiredMark}</span>
+            <textarea
+              rows={4}
+              value={form.message}
+              onChange={(e) => setForm((prev) => ({ ...prev, message: e.target.value }))}
+              className="w-full rounded-2xl border border-transparent bg-white px-4 py-3 text-lg outline-none"
+              placeholder={t.form.message_placeholder}
+              required
+            />
+          </label>
+
+          {status.text ? (
+            <p className={`mt-4 text-lg font-semibold ${status.type === "success" ? "text-green-600" : "text-red-600"}`}>
+              {status.text}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-6 h-14 w-full rounded-2xl bg-[#1277BE] text-xl font-bold text-white disabled:opacity-70"
+          >
+            {submitting ? t.form.sending_text : t.form.submit_text}
+          </button>
+        </form>
       </section>
     </main>
   );

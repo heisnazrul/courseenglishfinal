@@ -2,18 +2,40 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-
-const ARTICLE_CACHE_KEY = "cache_articles";
-const CATEGORY_CACHE_KEY = "cache_categories";
+import { useApi, buildApiUrl } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 function pickImage(item) {
-  if (item?.localImage) return item.localImage;
-  if (item?.featured_image) {
-    const file = (item.featured_image.split("/").pop() || "").trim();
-    return item.featured_image.startsWith("http")
-      ? item.featured_image
-      : `/cache/articles/${file}`;
+  const apiBase = buildApiUrl("");
+  const apiOrigin = (() => {
+    try {
+      return new URL(apiBase).origin;
+    } catch {
+      return "";
+    }
+  })();
+
+  const makeAbsolute = (path) => {
+    if (!path) return null;
+    if (path.startsWith("http")) return path;
+    if (path.startsWith("//")) return `https:${path}`;
+    if (path.startsWith("/")) return `${apiOrigin}${path}`;
+    return `${apiOrigin}/${path}`;
+  };
+
+  const candidates = [
+    item?.image,
+    item?.imageUrl,
+    item?.image_url,
+    item?.featured_image,
+    item?.localImage,
+  ].filter(Boolean);
+
+  for (const src of candidates) {
+    const abs = makeAbsolute(src);
+    if (abs) return abs;
   }
+
   return "/assets/blog/1.png";
 }
 
@@ -28,31 +50,6 @@ function summarize(text, limit = 160) {
   return `${clean.slice(0, limit)}…`;
 }
 
-function loadLocal(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed?.data) ? parsed.data : [];
-  } catch {
-    return [];
-  }
-}
-
-async function fetchCache(url) {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return [];
-    const json = await res.json();
-    if (Array.isArray(json?.data?.items)) return json.data.items;
-    if (Array.isArray(json?.data?.data)) return json.data.data;
-    if (Array.isArray(json?.data)) return json.data;
-    if (Array.isArray(json)) return json;
-    return [];
-  } catch {
-    return [];
-  }
-}
-
 function sortByDate(items) {
   return [...items].sort((a, b) => {
     const da = a.published_at ? new Date(a.published_at).getTime() : 0;
@@ -62,6 +59,8 @@ function sortByDate(items) {
 }
 
 export default function ArticlesPage() {
+  const { data } = useApi("/courseenglish/articles");
+  const { isArabic } = useCourseEnglishSettings();
   const [articles, setArticles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [activeCat, setActiveCat] = useState("all");
@@ -72,12 +71,14 @@ export default function ArticlesPage() {
       const { default: mockArticles } = await import("@/data/mocks/blogs.json");
       const { default: mockCats } = await import("@/data/mocks/categories.json");
 
-      setArticles(mockArticles);
-      setCategories(mockCats);
+      const apiArticles = data?.data || [];
+      const apiCategories = data?.categories || [];
+      setArticles(apiArticles.length ? apiArticles : mockArticles);
+      setCategories(apiCategories.length ? apiCategories : mockCats);
       setLoaded(true);
     };
     load();
-  }, []);
+  }, [data]);
 
   const filtered = useMemo(() => {
     if (activeCat === "all") return articles;
@@ -107,17 +108,21 @@ export default function ArticlesPage() {
     <main className="px-2 md:px-20 xl:px-20 2xl:px-40 py-10 text-slate-900">
       <div className=" mb-10">
         <h1 className="text-4xl font-extrabold text-slate-900">
-          Latest stories and guides
+          {isArabic ? "أحدث القصص والأدلة" : "Latest stories and guides"}
         </h1>
         <p className="text-slate-600">
-          Browse insights, tips, and how-tos for your study journey.
+          {isArabic
+            ? "تصفح الرؤى والنصائح والإرشادات لرحلتك الدراسية."
+            : "Browse insights, tips, and how-tos for your study journey."}
         </p>
       </div>
       <div className="flex flex-col gap-8 lg:flex-row">
         <div className="flex-1">
           <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {filtered.map((blog) => {
-              const catName = blog?.category?.name || blog.category || blog?.category_name;
+              const catName = isArabic
+                ? blog?.category?.ar_name || blog?.category?.name || blog.category
+                : blog?.category?.name || blog.category || blog?.category_name;
               const catSlug =
                 blog?.category?.slug || blog.category_slug || slugify(catName || "category");
               return (
@@ -133,16 +138,18 @@ export default function ArticlesPage() {
                       className="h-full w-full object-cover rounded-xl  transition duration-500 group-hover:scale-105"
                     />
                     <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-800 shadow">
-                      {catName || "Article"}
+                      {catName || (isArabic ? "مقال" : "Article")}
                     </span>
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <h2 className="text-lg font-bold leading-snug text-slate-900 group-hover:text-blue-700">
-                      {blog.title}
+                      {isArabic ? blog.ar_title || blog.title : blog.title}
                     </h2>
-                    <p className="text-sm text-slate-600">{summarize(blog.summary, 160)}</p>
+                    <p className="text-sm text-slate-600">
+                      {summarize(isArabic ? blog.ar_summary || blog.summary : blog.summary, 160)}
+                    </p>
                     <div className="mt-auto flex items-center justify-between text-sm font-semibold text-blue-700">
-                      <span>Read more</span>
+                      <span>{isArabic ? "اقرأ المزيد" : "Read more"}</span>
                       <span className="text-xs text-slate-500">#{catSlug}</span>
                     </div>
                   </div>
@@ -178,19 +185,21 @@ export default function ArticlesPage() {
                     </div>
                     <div className="flex-1">
                       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                        {post?.category?.name || post.category || "Article"}
-                      </p>
-                      <p className="text-sm font-semibold text-slate-900 leading-snug group-hover:text-blue-700">
-                        {post.title}
-                      </p>
-                    </div>
-                  </Link>
-                ))}
+                      {isArabic
+                        ? post?.category?.ar_name || post?.category?.name || post.category || "مقال"
+                        : post?.category?.name || post.category || "Article"}
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900 leading-snug group-hover:text-blue-700">
+                      {isArabic ? post.ar_title || post.title : post.title}
+                    </p>
+                  </div>
+                </Link>
+              ))}
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-3 text-lg font-bold text-slate-900">Categories</h3>
+            <h3 className="mb-3 text-lg font-bold text-slate-900">{isArabic ? "التصنيفات" : "Categories"}</h3>
             <div className="flex flex-col gap-2">
               {categories.map((cat) => {
                 const slug = cat.slug || slugify(cat.name);
@@ -200,7 +209,7 @@ export default function ArticlesPage() {
                     href={`/articles/category/${slug}`}
                     className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
-                    <span>{cat.name}</span>
+                    <span>{isArabic ? cat.ar_name || cat.name : cat.name}</span>
                     <span className="text-xs text-slate-500">
                       {
                         articles.filter((a) => {

@@ -2,9 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
+import { useCourseEnglishInteractions } from "@/lib/courseenglishInteractions";
 /* --- Dummy data for online courses (.png / remote images) --- */
 const COURSES = [
   {
@@ -131,10 +134,33 @@ const GAP = 28;
 const AUTO_MS = 4000;
 
 /* ===== CARD (LTR, fixed 4:3 image ratio) ===== */
-function CourseCard({ course, style }) {
+function CourseCard({ course, style, currency = "SAR", isArabic = false, href }) {
+  const { isInWishlist, isInCompare, toggleWishlist, toggleCompare } = useCourseEnglishInteractions();
+  const interactionType = "online_courses";
+  const inWishlist = isInWishlist(interactionType, course.id);
+  const inCompare = isInCompare(interactionType, course.id);
+  const currencyIcon = "/assets/sar.svg";
+  const currencySymbol = currency === "GBP" ? "£" : null;
+  const priceNewText =
+    course.priceNewValue !== undefined && course.priceNewValue !== null
+      ? Number(course.priceNewValue).toLocaleString("en-GB", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : course.priceNew;
+  const priceOldText =
+    course.priceOldValue !== undefined && course.priceOldValue !== null
+      ? Number(course.priceOldValue).toLocaleString("en-GB", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : course.priceOld;
+  const CardTag = href ? Link : "article";
+  const cardProps = href ? { href } : {};
   return (
-    <article
-      className="shrink-0 rounded-[24px] bg-white"
+    <CardTag
+      {...cardProps}
+      className="shrink-0 rounded-[24px] bg-white block"
       style={{ ...style, border: `1px solid ${TOKENS.border}` }}
     >
       {/* Image + overlays with ratio box */}
@@ -152,10 +178,15 @@ function CourseCard({ course, style }) {
         {/* wishlist heart */}
         <button
           type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleWishlist(interactionType, course.id);
+          }}
           className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md"
         >
           <Image
-            src="/assets/icons/heart-regular-black.svg"
+            src={inWishlist ? "/assets/icons/heart-fill-black.svg" : "/assets/icons/heart-regular-black.svg"}
             alt="Wishlist"
             width={18}
             height={18}
@@ -164,10 +195,15 @@ function CourseCard({ course, style }) {
         </button>
         <button
           type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleCompare(interactionType, course.id);
+          }}
           className="absolute right-3 top-15 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md"
         >
           <Image
-            src="/assets/icons/compare.svg"
+            src={inCompare ? "/assets/icons/selected-blue.svg" : "/assets/icons/compare.svg"}
             alt="Compare"
             width={18}
             height={18}
@@ -181,9 +217,11 @@ function CourseCard({ course, style }) {
         </div>
 
         {/* discount pill */}
-        <div className="absolute left-3 top-12 mt-1 rounded-full bg-[#E53935] px-3 py-1 text-xs font-semibold text-white shadow">
-          {course.discountLabel}
-        </div>
+        {course.discountLabel ? (
+          <div className="absolute left-3 top-12 mt-1 rounded-full bg-[#E53935] px-3 py-1 text-xs font-semibold text-white shadow">
+            {course.discountLabel}
+          </div>
+        ) : null}
       </div>
 
       {/* body */}
@@ -197,29 +235,96 @@ function CourseCard({ course, style }) {
 
         {/* country + flag */}
         <div className="mt-4 flex items-center gap-2 text-[13px] text-slate-600">
-          <span className="text-lg">{course.flag}</span>
-          <span>{course.country}</span>
+          {course.flag && (course.flag.startsWith("http") || course.flag.startsWith("/")) ? (
+            <img src={course.flag} alt={course.country || "Country"} className="h-4 w-4" />
+          ) : course.flag ? (
+            <span className="text-lg">{course.flag}</span>
+          ) : (
+            <span className="text-lg">🌍</span>
+          )}
+          <span>{course.country || "United Kingdom"}</span>
         </div>
 
         {/* course title */}
-        <h3 className="mt-1 text-left text-[18px] font-extrabold leading-snug text-slate-900">
+        <h3
+          className={`mt-1 text-[18px] font-extrabold leading-snug text-slate-900 ${
+            isArabic ? "text-right" : "text-left"
+          }`}
+        >
           {course.title}
         </h3>
 
         {/* price row (LTR) */}
         <div className="mt-3 flex items-baseline gap-2 text-[14px] text-slate-700">
-          <span className="font-semibold text-slate-900">{course.priceNew}</span>
-          <span className="text-slate-400 line-through">{course.priceOld}</span>
-          <span className="text-slate-600">{course.priceUnit}</span>
+          <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
+            {currencySymbol ? (
+              <span>{currencySymbol}</span>
+            ) : (
+              <img src={currencyIcon} alt={currency} className="h-4 w-4 invert" />
+            )}
+            <span>{priceNewText}</span>
+          </span>
+          {priceOldText ? (
+            <span className="text-slate-400 line-through">{priceOldText}</span>
+          ) : null}
+          <span className="text-slate-600">{isArabic ? "/ أسبوع" : "/ week"}</span>
         </div>
       </div>
-    </article>
+    </CardTag>
   );
 }
 
 /* ===== SLIDER (responsive like your other sliders) ===== */
-export default function OnlineCoursesSlider({ courses = COURSES }) {
+export default function OnlineCoursesSlider({ courses: fallbackCourses = COURSES }) {
   const viewportRef = useRef(null);
+  const { data } = useApi("/courseenglish/home/online");
+  const { data: cmsData } = useApi("/courseenglish/home/cms");
+  const { currency, language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const cms = cmsData?.home?.[language]?.online ?? cmsData?.home?.en?.online;
+  const heading =
+    cms?.heading || (isArabic ? "دورات اللغة الإنجليزية عبر الإنترنت" : "Popular Online English Courses");
+  const ctaText = cms?.cta_text || (isArabic ? "عرض كل البرامج" : "View all programs");
+  const ctaUrl = cms?.cta_url || "/online-courses";
+  const courses = useMemo(() => {
+    const apiCourses = data?.online_courses ?? [];
+    if (!apiCourses.length) return fallbackCourses;
+    return apiCourses.map((course) => {
+      const priceNewValue =
+        currency === "SAR"
+          ? course.price_new_sar ?? course.price_new_gbp ?? course.price_new
+          : course.price_new_gbp ?? course.price_new_sar ?? course.price_new;
+      const priceOldValue =
+        currency === "SAR"
+          ? course.price_old_sar ?? course.price_old_gbp ?? course.price_old
+          : course.price_old_gbp ?? course.price_old_sar ?? course.price_old;
+      const schoolName = course.provider || course.name || course.title;
+      const schoolAr = course.provider_ar_name || course.ar_name || course.ar_title || course.provider;
+      const cityName =
+        course.city || course.city_name || (course.location ? course.location.split(",")[0]?.trim() : null);
+      const cityAr = course.city_ar_name || course.city_ar || course.city_name || cityName;
+      const displayName = isArabic
+        ? [schoolAr, cityAr, schoolName].filter(Boolean).join(" - ")
+        : [schoolName, cityName].filter(Boolean).join(" - ");
+
+      return {
+        id: course.id,
+        title: displayName,
+        provider: isArabic ? course.provider_ar_name || course.provider : course.provider || course.provider_ar_name,
+        slug: course.school_slug || course.slug,
+        country: isArabic ? course.country_ar_name || course.country : course.country || course.country_ar_name,
+        flag: course.flag,
+        mode: course.mode || "Online",
+        discountLabel: isArabic ? course.tag_ar_name || course.tag : course.tag || course.tag_ar_name,
+        priceNewValue,
+        priceOldValue,
+        priceNew: priceNewValue,
+        priceOld: priceOldValue,
+        priceUnit: course.price_unit || (isArabic ? "/ أسبوع" : "per week"),
+        image: course.image || course.thumbnail || "/assets/hero.png",
+      };
+    });
+  }, [data, fallbackCourses, currency, isArabic]);
   const [cardW, setCardW] = useState(0);
   const [index, setIndex] = useState(0);
 
@@ -311,10 +416,11 @@ export default function OnlineCoursesSlider({ courses = COURSES }) {
     setIndex((i) => (i + 1 > maxIndex ? 0 : i + 1));
   };
 
+  const dir = isArabic ? 1 : -1;
   const trackStyle = {
     gap: `${GAP}px`,
     width: cardW ? `${len * cardW + (len - 1) * GAP}px` : "auto",
-    transform: `translateX(-${index * (cardW + GAP)}px)`,
+    transform: `translateX(${dir * index * (cardW + GAP)}px)`,
     transition: "transform 500ms ease",
   };
 
@@ -329,19 +435,19 @@ export default function OnlineCoursesSlider({ courses = COURSES }) {
         {/* heading */}
         <div className="hidden md:block text-center">
             <h2 className="py-4 text-3xl font-extrabold text-slate-900 sm:text-4xl">
-                    Popular Online English Courses
+                    {heading}
             </h2>
         </div>
         <div className="md:hidden my-4 flex items-center justify-between md:hidden">
           <div className="flex px-4 text-center">
               <h2 className="text-2xl font-extrabold leading-snug text-slate-900">
-                      Online courses
+                      {heading}
               </h2>
           </div>
       <div className="flex items-center text-md font-semibold text-[#1F63AE]">
-          <button type="button" className="pb-1">
-                      All courses
-          </button>
+          <Link href={ctaUrl} className="pb-1">
+                      {ctaText}
+          </Link>
           <div className="text-lg">
                       <FontAwesomeIcon icon={faChevronRight} />
           </div>
@@ -398,6 +504,9 @@ export default function OnlineCoursesSlider({ courses = COURSES }) {
                   key={course.id}
                   course={course}
                   style={cardStyle}
+                  currency={currency}
+                  isArabic={isArabic}
+                  href={course.slug ? `/online-course/${course.slug}?course_id=${course.id}` : undefined}
                 />
               ))}
             </div>
@@ -405,12 +514,12 @@ export default function OnlineCoursesSlider({ courses = COURSES }) {
         </div>
         {/* All programs button */}
         <div className="mt-10 flex justify-center">
-          <button
-            type="button"
+          <Link
+            href={ctaUrl}
             className="hidden md:block rounded-full bg-[#1F63AE] px-8 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-[#175093]"
           >
-            View all programs
-          </button>
+            {ctaText}
+          </Link>
         </div>
       </div>
     </section>

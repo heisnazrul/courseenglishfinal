@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 const CACHE_KEY = "cache_blogs";
 const TOKENS = {
@@ -26,25 +28,30 @@ function pickImage(item) {
         ? item.image
         : "";
   if (!raw) return "";
+  if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("/")) {
+    return raw;
+  }
   const fname = raw.split("/").pop() || raw;
   return `/cache/blogs/${fname}`;
 }
 
-function normalize(payload) {
+function normalize(payload, language) {
+  const isArabic = language === "ar";
   return payload
     .map((item, idx) => {
       const image = pickImage(item);
       if (!image) return null;
       return {
         id: item.id ?? idx,
-        title: item.title || "Blog post",
+        title: isArabic ? item.ar_title || item.title || "Blog post" : item.title || item.ar_title || "Blog post",
         summary:
-          item.summary ||
-          item.ar_summary ||
+          (isArabic
+            ? item.ar_summary || item.summary
+            : item.summary || item.ar_summary) ||
           item.description ||
           item.text ||
           "",
-        category: item.category || "Blog",
+        category: isArabic ? item.category_ar_name || item.category || "Blog" : item.category || item.category_ar_name || "Blog",
         image,
         slug: item.slug || item.id || idx,
       };
@@ -120,8 +127,16 @@ function BlogCard({ post, style }) {
 
 export default function BlogNewsEN() {
   const viewportRef = useRef(null);
-  const [posts, setPosts] = useState([]);
-  const [loaded, setLoaded] = useState(false);
+  const { data, loading } = useApi("/courseenglish/home/blogs");
+  const { data: cmsData } = useApi("/courseenglish/home/cms");
+  const { language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const blogsMeta = cmsData?.home?.[language]?.blogs ?? cmsData?.home?.en?.blogs;
+  const heading = blogsMeta?.heading || (isArabic ? "المدونات وآخر الأخبار" : "Blogs & Latest News");
+  const ctaText = blogsMeta?.cta_text || (isArabic ? "كل المقالات" : "All articles");
+  const ctaUrl = blogsMeta?.cta_url || "/articles";
+  const posts = useMemo(() => normalize(data?.blogs ?? [], language), [data, language]);
+  const loaded = !loading;
 
   const [cardW, setCardW] = useState(0);
   const [index, setIndex] = useState(0);
@@ -129,18 +144,6 @@ export default function BlogNewsEN() {
   const [peek, setPeek] = useState(0);
 
   const len = posts.length;
-
-  useEffect(() => {
-    // Load mock data
-    const load = async () => {
-      const { default: mockData } = await import("@/data/mocks/blogs.json");
-      const normalized = normalize(mockData);
-      setPosts(normalized);
-      setLoaded(true);
-    };
-
-    load();
-  }, []);
 
   // breakpoint logic: 2xl=4, xl=3, md=2, mobile=1 + peek
   useEffect(() => {
@@ -205,10 +208,11 @@ export default function BlogNewsEN() {
     return () => clearInterval(id);
   }, [len, visible]);
 
+  const dir = isArabic ? 1 : -1;
   const trackStyle = {
     gap: `${GAP}px`,
     width: cardW ? `${len * cardW + (len - 1) * GAP}px` : "auto",
-    transform: `translateX(-${index * (cardW + GAP)}px)`,
+    transform: `translateX(${dir * index * (cardW + GAP)}px)`,
     transition: "transform 500ms ease",
   };
 
@@ -222,25 +226,25 @@ export default function BlogNewsEN() {
         {/* heading */}
         <div className="hidden md:flex items-center justify-between">
           <h2 className="py-4 text-3xl font-extrabold text-slate-900 sm:text-4xl">
-            Blogs & Latest News
+            {heading}
           </h2>
           <Link
-            href="/articles"
+            href={ctaUrl}
             className="flex items-center gap-2 text-md font-semibold text-[#1F63AE]"
           >
-            <span>All articles</span>
+            <span>{ctaText}</span>
             <FontAwesomeIcon icon={faChevronRight} />
           </Link>
         </div>
         <div className="md:hidden my-4 flex items-center justify-between md:hidden">
           <div className="flex px-4 text-center">
             <h2 className="text-2xl font-extrabold leading-snug text-slate-900">
-              Blogs & Latest News
+              {heading}
             </h2>
           </div>
           <div className="flex items-center text-md font-semibold text-[#1F63AE]">
-            <Link href="/articles" className="pb-1">
-              All articles
+            <Link href={ctaUrl} className="pb-1">
+              {ctaText}
             </Link>
             <div className="text-lg">
               <FontAwesomeIcon icon={faChevronRight} />

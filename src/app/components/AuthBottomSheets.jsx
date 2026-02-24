@@ -2,38 +2,125 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { buildApiUrl } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 const COUNTRIES = [
   { code: "SA", dialCode: "+966", flagFile: "sa.svg", name: "Saudi Arabia" },
   { code: "GB", dialCode: "+44", flagFile: "gb.svg", name: "United Kingdom" },
   { code: "US", dialCode: "+1", flagFile: "us.svg", name: "United States" },
-  // add more as needed...
 ];
+
+const ROLE_TO_DASHBOARD = {
+  admin: "/admin/dashboard",
+  lg_student: "/student/dashboard",
+  student: "/student/dashboard",
+  lg_agent: "/agent/dashboard",
+  agent: "/agent/dashboard",
+  uni_agent: "/agent/dashboard",
+};
+
+function getDashboardPath(role) {
+  return ROLE_TO_DASHBOARD[role] || "/student/dashboard";
+}
+
+function saveAuthSession(payload) {
+  if (!payload?.access_token || !payload?.user) return;
+  localStorage.setItem("auth_token", payload.access_token);
+  localStorage.setItem("auth_token_type", payload.token_type || "Bearer");
+  localStorage.setItem("auth_user", JSON.stringify(payload.user));
+}
+
+function useSheetTranslations() {
+  const { language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const t = isArabic
+    ? {
+      welcome: "مرحباً 👋",
+      welcomeBack: "مرحباً بعودتك 👋",
+      createAccountTitle: "أنشئ حسابك",
+      welcomeSub: "أنشئ حسابك لتكمل رحلتك.",
+      loginSub: "سجّل دخولك لمتابعة رحلتك.",
+      createByEmailSub: "أنشئ حسابك بالبريد الإلكتروني لتكمل رحلتك.",
+      phonePlaceholder: "55 233 9595",
+      enterPhone: "أدخل رقم الجوال.",
+      sendOtpFailed: "فشل إرسال رمز التحقق.",
+      verificationCode: "رمز التحقق",
+      otpPlaceholder: "أدخل الرمز",
+      enterOtp: "أدخل رمز التحقق.",
+      verifyFailed: "فشل التحقق.",
+      continueWithPhone: "المتابعة عبر الجوال",
+      verifyAndContinue: "تحقق ومتابعة",
+      signupWithEmailInstead: "التسجيل بالبريد الإلكتروني بدلاً من ذلك",
+      alreadyHaveAccount: "لديك حساب بالفعل؟ سجّل الدخول",
+      email: "البريد الإلكتروني",
+      emailPlaceholder: "you@example.com",
+      password: "كلمة المرور",
+      passwordPlaceholder: "••••••••",
+      confirmPassword: "تأكيد كلمة المرور",
+      fillAllFields: "يرجى تعبئة جميع الحقول.",
+      passwordsNoMatch: "كلمتا المرور غير متطابقتين.",
+      createAccountFailed: "فشل إنشاء الحساب.",
+      signupWithEmail: "إنشاء حساب بالبريد الإلكتروني",
+      usePhoneInstead: "استخدم الجوال بدلاً من ذلك",
+      enterEmailPassword: "أدخل البريد الإلكتروني وكلمة المرور.",
+      loginFailed: "فشل تسجيل الدخول.",
+      login: "تسجيل الدخول",
+      pleaseWait: "يرجى الانتظار...",
+    }
+    : {
+      welcome: "Welcome 👋",
+      welcomeBack: "Welcome back 👋",
+      createAccountTitle: "Create your account",
+      welcomeSub: "Create your account to continue your journey.",
+      loginSub: "Log in to continue your journey.",
+      createByEmailSub: "Sign up with your email to continue your journey.",
+      phonePlaceholder: "55 233 9595",
+      enterPhone: "Enter your phone number.",
+      sendOtpFailed: "Failed to send OTP.",
+      verificationCode: "Verification code",
+      otpPlaceholder: "Enter OTP",
+      enterOtp: "Enter the verification code.",
+      verifyFailed: "Verification failed.",
+      continueWithPhone: "Continue with phone",
+      verifyAndContinue: "Verify and continue",
+      signupWithEmailInstead: "Sign up with email instead",
+      alreadyHaveAccount: "Already have an account? Log in",
+      email: "Email",
+      emailPlaceholder: "you@example.com",
+      password: "Password",
+      passwordPlaceholder: "••••••••",
+      confirmPassword: "Confirm Password",
+      fillAllFields: "Fill all fields.",
+      passwordsNoMatch: "Passwords do not match.",
+      createAccountFailed: "Failed to create account.",
+      signupWithEmail: "Sign up with email",
+      usePhoneInstead: "Use phone instead",
+      enterEmailPassword: "Enter email and password.",
+      loginFailed: "Login failed.",
+      login: "Log in",
+      pleaseWait: "Please wait...",
+    };
+  return { t, isArabic };
+}
 
 function BottomSheet({ isOpen, onClose, children }) {
   return (
     <>
-      {/* backdrop */}
       <div
-        className={`fixed inset-0 z-[70] bg-black/40 transition-opacity ${
-          isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-        }`}
+        className={`fixed inset-0 z-[70] bg-black/40 transition-opacity ${isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          }`}
         onClick={onClose}
       />
 
-      {/* sheet */}
       <div
-        className={`fixed inset-0 z-[80] flex items-end transition-transform duration-300 ease-out ${
-          isOpen ? "translate-y-0" : "translate-y-full"
-        }`}
+        className={`fixed inset-0 z-[80] flex items-end transition-transform duration-300 ease-out ${isOpen ? "translate-y-0" : "translate-y-full"
+          }`}
         onClick={onClose}
       >
-        <div
-          className="w-full"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="w-full" onClick={(e) => e.stopPropagation()}>
           <div className="mx-auto max-w-md rounded-t-3xl bg-white p-5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] shadow-2xl">
-            {/* drag handle */}
             <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-gray-300" />
             {children}
           </div>
@@ -43,48 +130,109 @@ function BottomSheet({ isOpen, onClose, children }) {
   );
 }
 
-/* ---------------------- PHONE SIGN-UP SHEET ---------------------- */
-
 export function PhoneSignUpSheet({
   isOpen,
   onClose,
   onOpenLogin,
   onOpenEmailSignUp,
 }) {
+  const router = useRouter();
+  const { t, isArabic } = useSheetTranslations();
   const [selectedCountry, setSelectedCountry] = useState(COUNTRIES[0]);
   const [phone, setPhone] = useState("");
   const [showCountryList, setShowCountryList] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const fullPhone = (() => {
+    const trimmed = phone.trim();
+    if (!trimmed) return "";
+    if (trimmed.startsWith("+")) return trimmed;
+    return `${selectedCountry.dialCode}${trimmed}`;
+  })();
+
+  const handleSendOtp = async () => {
+    setError("");
+    if (!fullPhone) {
+      setError(t.enterPhone);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(buildApiUrl("/auth/whatsapp/send-otp"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fullPhone }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.message || t.sendOtpFailed);
+      }
+      setOtpSent(true);
+    } catch (e) {
+      setError(e.message || t.sendOtpFailed);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setError("");
+    if (!otp.trim()) {
+      setError(t.enterOtp);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(buildApiUrl("/auth/whatsapp/verify-otp"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fullPhone, otp: otp.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.message || t.verifyFailed);
+      }
+
+      saveAuthSession(data);
+      onClose?.();
+      router.push(getDashboardPath(data?.user?.role));
+    } catch (e) {
+      setError(e.message || t.verifyFailed);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose}>
-      <div className="space-y-5">
+      <div className="space-y-5" dir={isArabic ? "rtl" : "ltr"}>
         <div className="text-center">
-          <h2 className="text-lg font-semibold">Welcome 👋</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Create your account to continue your journey.
-          </p>
+          <h2 className="text-lg font-semibold">{t.welcome}</h2>
+          <p className="mt-1 text-sm text-gray-500">{t.welcomeSub}</p>
         </div>
 
-        {/* phone input */}
         <div className="flex rounded-2xl border border-gray-300 bg-gray-50 px-3 py-3">
-          {/* phone number */}
           <input
             type="tel"
             className="flex-1 bg-transparent pr-3 text-sm outline-none"
-            placeholder="55 233 9595"
+            placeholder={t.phonePlaceholder}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
 
           <div className="mx-2 w-px bg-gray-300" />
 
-          {/* country selector */}
           <button
             type="button"
             className="flex items-center gap-2 text-sm font-medium text-gray-900"
             onClick={() => setShowCountryList((v) => !v)}
           >
-            <span className="flex items-center justify-center overflow-hidden  border border-gray-200">
+            <span className="flex items-center justify-center overflow-hidden border border-gray-200">
               <Image
                 src={`/assets/flags/${selectedCountry.flagFile}`}
                 alt={selectedCountry.name}
@@ -97,14 +245,13 @@ export function PhoneSignUpSheet({
           </button>
         </div>
 
-        {/* country dropdown */}
         {showCountryList && (
           <div className="max-h-48 overflow-y-auto rounded-2xl border border-gray-200 bg-white text-sm shadow-md">
             {COUNTRIES.map((country) => (
               <button
                 key={country.code}
                 type="button"
-                className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-gray-50"
+                className="flex w-full items-center gap-2 px-3 py-2  hover:bg-gray-50"
                 onClick={() => {
                   setSelectedCountry(country);
                   setShowCountryList(false);
@@ -125,88 +272,150 @@ export function PhoneSignUpSheet({
           </div>
         )}
 
-        {/* primary CTA */}
+        {otpSent && (
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-gray-600">{t.verificationCode}</label>
+            <input
+              type="text"
+              className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
+              placeholder={t.otpPlaceholder}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+            />
+          </div>
+        )}
+
+        {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
+
         <button
           type="button"
-          className="flex w-full items-center justify-center rounded-2xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+          onClick={otpSent ? handleVerifyOtp : handleSendOtp}
+          disabled={loading}
+          className="flex w-full items-center justify-center rounded-2xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
-          Continue with phone
+          {loading ? t.pleaseWait : otpSent ? t.verifyAndContinue : t.continueWithPhone}
         </button>
 
-        {/* email signup button */}
         <button
           type="button"
           onClick={onOpenEmailSignUp}
           className="flex w-full items-center justify-center rounded-2xl border border-gray-300 bg-white py-3 text-sm font-semibold text-gray-800 hover:bg-gray-50"
         >
-          Sign up with email instead
+          {t.signupWithEmailInstead}
         </button>
 
-        {/* link to login */}
         <button
           type="button"
           onClick={onOpenLogin}
           className="mx-auto block text-xs font-medium text-gray-500 underline"
         >
-          Already have an account? Log in
+          {t.alreadyHaveAccount}
         </button>
       </div>
     </BottomSheet>
   );
 }
 
-/* ------------------------- EMAIL LOGIN SHEET ------------------------- */
-
 export function EmailSignUpSheet({ isOpen, onClose, onUsePhone }) {
+  const router = useRouter();
+  const { t, isArabic } = useSheetTranslations();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (!email.trim() || !password.trim() || !confirmPassword.trim()) {
+      setError(t.fillAllFields);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError(t.passwordsNoMatch);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(buildApiUrl("/auth/register"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: email.split("@")[0] || "Student",
+          email: email.trim(),
+          password,
+          role: "lg_student",
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.message || t.createAccountFailed);
+      }
+
+      saveAuthSession(data);
+      onClose?.();
+      router.push(getDashboardPath(data?.user?.role));
+    } catch (err) {
+      setError(err.message || t.createAccountFailed);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose}>
-      <form
-        className="space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-        }}
-      >
+      <form className="space-y-5" onSubmit={handleSubmit} dir={isArabic ? "rtl" : "ltr"}>
         <div className="text-center">
-          <h2 className="text-lg font-semibold">Create your account</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Sign up with your email to continue your journey.
-          </p>
+          <h2 className="text-lg font-semibold">{t.createAccountTitle}</h2>
+          <p className="mt-1 text-sm text-gray-500">{t.createByEmailSub}</p>
         </div>
 
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-600">Email</label>
+            <label className="text-xs font-medium text-gray-600">{t.email}</label>
             <input
               type="email"
               className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              placeholder="you@example.com"
+              placeholder={t.emailPlaceholder}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-600">Password</label>
+            <label className="text-xs font-medium text-gray-600">{t.password}</label>
             <input
               type="password"
               className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              placeholder="••••••••"
+              placeholder={t.passwordPlaceholder}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-600">Confirm Password</label>
+            <label className="text-xs font-medium text-gray-600">{t.confirmPassword}</label>
             <input
               type="password"
               className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              placeholder="••••••••"
+              placeholder={t.passwordPlaceholder}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>
         </div>
 
+        {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
+
         <button
           type="submit"
-          className="flex w-full items-center justify-center rounded-2xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+          disabled={loading}
+          className="flex w-full items-center justify-center rounded-2xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
-          Sign up with email
+          {loading ? t.pleaseWait : t.signupWithEmail}
         </button>
 
         <button
@@ -214,7 +423,7 @@ export function EmailSignUpSheet({ isOpen, onClose, onUsePhone }) {
           onClick={onUsePhone}
           className="mx-auto block text-xs font-medium text-gray-500 underline"
         >
-          Use phone instead
+          {t.usePhoneInstead}
         </button>
       </form>
     </BottomSheet>
@@ -222,46 +431,84 @@ export function EmailSignUpSheet({ isOpen, onClose, onUsePhone }) {
 }
 
 export function EmailLoginSheet({ isOpen, onClose, onUsePhone }) {
+  const router = useRouter();
+  const { t, isArabic } = useSheetTranslations();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (!email.trim() || !password.trim()) {
+      setError(t.enterEmailPassword);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(buildApiUrl("/auth/login"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.message || t.loginFailed);
+      }
+
+      saveAuthSession(data);
+      onClose?.();
+      router.push(getDashboardPath(data?.user?.role));
+    } catch (err) {
+      setError(err.message || t.loginFailed);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose}>
-      <form
-        className="space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-        }}
-      >
+      <form className="space-y-5" onSubmit={handleSubmit} dir={isArabic ? "rtl" : "ltr"}>
         <div className="text-center">
-          <h2 className="text-lg font-semibold">Welcome back 👋</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Log in to continue your journey.
-          </p>
+          <h2 className="text-lg font-semibold">{t.welcomeBack}</h2>
+          <p className="mt-1 text-sm text-gray-500">{t.loginSub}</p>
         </div>
 
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-600">Email</label>
+            <label className="text-xs font-medium text-gray-600">{t.email}</label>
             <input
               type="email"
               className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              placeholder="you@example.com"
+              placeholder={t.emailPlaceholder}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-600">Password</label>
+            <label className="text-xs font-medium text-gray-600">{t.password}</label>
             <input
               type="password"
               className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              placeholder="••••••••"
+              placeholder={t.passwordPlaceholder}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
           </div>
         </div>
 
+        {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
+
         <button
           type="submit"
-          className="flex w-full items-center justify-center rounded-2xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+          disabled={loading}
+          className="flex w-full items-center justify-center rounded-2xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
-          Log in
+          {loading ? t.pleaseWait : t.login}
         </button>
 
         <button
@@ -269,7 +516,7 @@ export function EmailLoginSheet({ isOpen, onClose, onUsePhone }) {
           onClick={onUsePhone}
           className="mx-auto block text-xs font-medium text-gray-500 underline"
         >
-          Use phone instead
+          {t.usePhoneInstead}
         </button>
       </form>
     </BottomSheet>

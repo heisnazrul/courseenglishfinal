@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-
-const ARTICLE_CACHE_KEY = "cache_articles";
-const CATEGORY_CACHE_KEY = "cache_categories";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 function pickImage(item) {
   if (item?.localImage) return item.localImage;
@@ -29,34 +28,12 @@ function summarize(text, limit = 160) {
   return `${clean.slice(0, limit)}…`;
 }
 
-function loadLocal(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed?.data) ? parsed.data : [];
-  } catch {
-    return [];
-  }
-}
-
-async function fetchCache(url) {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return [];
-    const json = await res.json();
-    if (Array.isArray(json?.data?.items)) return json.data.items;
-    if (Array.isArray(json?.data?.data)) return json.data.data;
-    if (Array.isArray(json?.data)) return json.data;
-    if (Array.isArray(json)) return json;
-    return [];
-  } catch {
-    return [];
-  }
-}
-
 export default function CategoryPage() {
   const params = useParams();
   const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
+  const { data: list } = useApi(slug ? `/courseenglish/articles/category/${slug}` : null);
+  const { data: categoriesData } = useApi("/courseenglish/articles/categories");
+  const { isArabic } = useCourseEnglishSettings();
   const [posts, setPosts] = useState([]);
   const [cat, setCat] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -65,18 +42,12 @@ export default function CategoryPage() {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
-      const cachedArticles = loadLocal(ARTICLE_CACHE_KEY);
-      const cachedCats = loadLocal(CATEGORY_CACHE_KEY);
+      const { default: mockArticles } = await import("@/data/mocks/blogs.json");
+      const { default: mockCats } = await import("@/data/mocks/categories.json");
 
-      let data = cachedArticles;
-      let cats = cachedCats;
-
-      if (!data.length) data = await fetchCache("/api/cache/articles");
-      if (!cats.length) cats = await fetchCache("/api/cache/categories");
-
-      let currentCat =
-        cats.find((c) => (c.slug || slugify(c.name)) === slug) || null;
-      const filtered = (data || []).filter((b) => {
+      const data = list?.data || [];
+      const cats = categoriesData?.length ? categoriesData : mockCats;
+      const filtered = data.length ? data : mockArticles.filter((b) => {
         const bSlug =
           b.category_slug ||
           b?.category?.slug ||
@@ -84,10 +55,14 @@ export default function CategoryPage() {
         return bSlug === slug;
       });
 
+      let currentCat =
+        cats.find((c) => (c.slug || slugify(c.name)) === slug) || null;
+
       if (!currentCat && filtered.length) {
         const first = filtered[0];
         currentCat = {
           name: first?.category?.name || first.category || "Category",
+          ar_name: first?.category?.ar_name,
           slug,
         };
       }
@@ -102,15 +77,17 @@ export default function CategoryPage() {
     return () => {
       mounted = false;
     };
-  }, [slug]);
+  }, [slug, list, categoriesData]);
 
   if (loaded && posts.length === 0) {
     return (
       <main className="px-2 md:px-20 xl:px-20 2xl:px-40 py-12 text-slate-900">
         <h1 className="text-3xl font-extrabold mb-2">
-          {cat?.name || "Category"}
+          {isArabic ? cat?.ar_name || cat?.name || "تصنيف" : cat?.name || "Category"}
         </h1>
-        <p className="text-slate-600">No posts in this category.</p>
+        <p className="text-slate-600">
+          {isArabic ? "لا توجد مقالات في هذا التصنيف." : "No posts in this category."}
+        </p>
       </main>
     );
   }
@@ -122,15 +99,17 @@ export default function CategoryPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">
-            Category
+            {isArabic ? "تصنيف" : "Category"}
           </p>
-          <h1 className="text-3xl font-extrabold">{cat?.name || "Category"}</h1>
+          <h1 className="text-3xl font-extrabold">
+            {isArabic ? cat?.ar_name || cat?.name || "تصنيف" : cat?.name || "Category"}
+          </h1>
         </div>
         <Link
           href="/articles"
           className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
-          Back to all
+          {isArabic ? "العودة للكل" : "Back to all"}
         </Link>
       </div>
 
@@ -138,7 +117,9 @@ export default function CategoryPage() {
         <div className="flex-1">
           <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {posts.map((blog) => {
-              const catName = blog?.category?.name || blog.category || cat?.name;
+              const catName = isArabic
+                ? blog?.category?.ar_name || blog?.category?.name || blog.category || cat?.name
+                : blog?.category?.name || blog.category || cat?.name;
               const catSlug =
                 blog?.category?.slug ||
                 blog.category_slug ||
@@ -156,16 +137,18 @@ export default function CategoryPage() {
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
                     <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-800 shadow">
-                      {catName || "Article"}
+                      {catName || (isArabic ? "مقال" : "Article")}
                     </span>
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <h2 className="text-lg font-bold leading-snug text-slate-900 group-hover:text-blue-700">
-                      {blog.title}
+                      {isArabic ? blog.ar_title || blog.title : blog.title}
                     </h2>
-                    <p className="text-sm text-slate-600">{summarize(blog.summary, 160)}</p>
+                    <p className="text-sm text-slate-600">
+                      {summarize(isArabic ? blog.ar_summary || blog.summary : blog.summary, 160)}
+                    </p>
                     <div className="mt-auto flex items-center justify-between text-sm font-semibold text-blue-700">
-                      <span>Read more</span>
+                      <span>{isArabic ? "اقرأ المزيد" : "Read more"}</span>
                       <span className="text-xs text-slate-500">#{catSlug}</span>
                     </div>
                   </div>
@@ -178,9 +161,13 @@ export default function CategoryPage() {
         <aside className="w-full lg:w-80 xl:w-96 space-y-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Recent in {cat?.name}</h3>
+              <h3 className="text-lg font-bold text-slate-900">
+                {isArabic
+                  ? `الأحدث في ${cat?.ar_name || cat?.name || ""}`
+                  : `Recent in ${cat?.name || ""}`}
+              </h3>
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                Latest
+                {isArabic ? "الأحدث" : "Latest"}
               </span>
             </div>
             <div className="space-y-4">
@@ -199,10 +186,12 @@ export default function CategoryPage() {
                   </div>
                   <div className="flex-1">
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                      {post?.category?.name || post.category || cat?.name || "Article"}
+                      {isArabic
+                        ? post?.category?.ar_name || post?.category?.name || post.category || cat?.name || "مقال"
+                        : post?.category?.name || post.category || cat?.name || "Article"}
                     </p>
                     <p className="text-sm font-semibold text-slate-900 leading-snug group-hover:text-blue-700">
-                      {post.title}
+                      {isArabic ? post.ar_title || post.title : post.title}
                     </p>
                   </div>
                 </Link>
@@ -211,31 +200,33 @@ export default function CategoryPage() {
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-3 text-lg font-bold text-slate-900">All categories</h3>
+            <h3 className="mb-3 text-lg font-bold text-slate-900">
+              {isArabic ? "كل التصنيفات" : "All categories"}
+            </h3>
             <div className="flex flex-col gap-2">
               {categories.map((c) => {
-                const slugVal = c.slug || slugify(c.name);
-                return (
+    const slugVal = c.slug || slugify(c.name);
+    return (
                   <Link
                     key={slugVal}
                     href={`/articles/category/${slugVal}`}
                     className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
-                    <span>{c.name}</span>
-                    <span className="text-xs text-slate-500">
-                      {
-                        posts.filter((p) => {
-                          const pSlug =
-                            p?.category?.slug ||
-                            p.category_slug ||
-                            slugify(p?.category?.name || p.category || "");
-                          return pSlug === slugVal;
-                        }).length
-                      }
-                    </span>
-                  </Link>
-                );
-              })}
+                    <span>{isArabic ? c.ar_name || c.name : c.name}</span>
+      <span className="text-xs text-slate-500">
+        {
+          posts.filter((p) => {
+            const pSlug =
+              p?.category?.slug ||
+              p.category_slug ||
+              slugify(p?.category?.name || p.category || "");
+            return pSlug === slugVal;
+          }).length
+        }
+      </span>
+    </Link>
+  );
+})}
             </div>
           </div>
         </aside>

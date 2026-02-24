@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar as faStarRegular } from "@fortawesome/free-regular-svg-icons";
 import { faStar as faStarSolid } from "@fortawesome/free-solid-svg-icons";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 const CACHE_KEY = "cache_reviews";
 const MOBILE_AUTOPLAY_MS = 5000;
@@ -46,15 +48,35 @@ export default function StudentReviewsSection() {
   const [mobileIndex, setMobileIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const mobileTrackRef = useRef(null);
+  const { data } = useApi("/courseenglish/home/cms");
+  const { data: reviewsData } = useApi("/courseenglish/reviews");
+  const { language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const heading =
+    data?.home?.[language]?.reviews?.heading ||
+    data?.home?.en?.reviews?.heading ||
+    (isArabic
+      ? "ماذا يقول طلابنا عن دورات اللغة الإنجليزية"
+      : "What our students say about their English courses");
 
   useEffect(() => {
     const normalize = (payload) =>
       payload.map((item, idx) => ({
         id: item.id ?? idx,
-        name: item.name || "Student",
-        role: item.institute || item.role || "Student",
-        title: item.title || "Student review",
-        text: item.review_text || item.text || "",
+        name: isArabic ? item.ar_name || item.name || "Student" : item.name || item.ar_name || "Student",
+        role:
+          item.role ||
+          item.institute ||
+          item.institute_name ||
+          item.course_name ||
+          item.university_name ||
+          "Student",
+        title: isArabic ? item.ar_title || item.title || "Student review" : item.title || item.ar_title || "Student review",
+        text:
+          (isArabic ? item.ar_review_text || item.review_text : item.review_text || item.ar_review_text) ||
+          item.text ||
+          item.review ||
+          "",
         rating: item.rating ?? 5,
       }));
 
@@ -66,8 +88,16 @@ export default function StudentReviewsSection() {
       setLoaded(true);
     };
 
+    if (reviewsData?.reviews?.length) {
+      const normalized = normalize(reviewsData.reviews);
+      setReviews(normalized);
+      setMobileIndex(0);
+      setLoaded(true);
+      return;
+    }
+
     load();
-  }, []);
+  }, [reviewsData, isArabic]);
 
   const columns = useMemo(() => splitIntoColumns(reviews, 3), [reviews]);
   const COL1 = columns[0] || [];
@@ -84,8 +114,9 @@ export default function StudentReviewsSection() {
   useEffect(() => {
     const track = mobileTrackRef.current;
     if (!track) return;
-    track.style.transform = `translateX(-${mobileIndex * 100}%)`;
-  }, [mobileIndex]);
+    const dir = isArabic ? 1 : -1;
+    track.style.transform = `translateX(${dir * mobileIndex * 100}%)`;
+  }, [mobileIndex, isArabic]);
 
   if (loaded && reviews.length === 0) return null;
 
@@ -94,8 +125,7 @@ export default function StudentReviewsSection() {
       <div className="px-4 md:px-10 xl:px-30 2xl:px-50">
         <div className="text-center">
           <h2 className="text-2xl font-extrabold text-slate-900 md:text-4xl">
-            What our students say about
-            <br className="hidden md:block" /> their English courses
+            {heading}
           </h2>
         </div>
 

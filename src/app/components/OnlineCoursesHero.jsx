@@ -2,64 +2,58 @@
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch } from "@fortawesome/free-solid-svg-icons";
+import FilterDropdown from "@/app/components/FilterDropdown";
+import FilterDatePicker from "@/app/components/FilterDatePicker";
 
-export default function OnlineCoursesHero() {
+export default function OnlineCoursesHero({ cms = {} }) {
+    const heading = cms.heading || "Master English Online from Anywhere";
+    const subheading = cms.subheading || "Flexible, accredited online courses designed for your success.";
     return (
         <section className="relative flex flex-col items-center justify-center bg-gradient-to-b from-[#E0EFF8] to-[#F0F7FC] px-4 py-20 text-center md:py-28">
             {/* Headings */}
             <h1 className="mb-4 text-3xl font-extrabold text-[#0F172A] md:text-5xl">
-                Master English Online <br /> from Anywhere
+                {heading}
             </h1>
             <p className="mb-12 text-lg text-[#64748B] md:text-xl">
-                Flexible, accredited online courses designed for your success.
+                {subheading}
             </p>
 
             {/* Search Bar Container */}
-            <div className="w-full max-w-5xl rounded-full bg-white px-4 py-3 shadow-lg md:px-6">
+            <div className="w-full max-w-6xl rounded-xl bg-white px-6 py-6 shadow-lg md:px-6">
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 
                     {/* 1. Course Type */}
-                    <div className="flex flex-1 flex-col border-b border-gray-100 pb-2 text-left md:border-b-0 md:border-r md:pb-0 md:pr-4">
-                        <label className="text-xs font-bold text-[#0F172A]">Course Level</label>
-                        <select className="mt-1 w-full appearance-none bg-transparent text-left text-sm text-gray-500 outline-none">
-                            <option value="">Select level</option>
-                            <option value="beginner">Beginner (A1-A2)</option>
-                            <option value="intermediate">Intermediate (B1-B2)</option>
-                            <option value="advanced">Advanced (C1-C2)</option>
-                        </select>
+                    <div className="flex flex-1 flex-col border-b border-gray-100 pb-2 md:border-b-0 md:border-r md:pb-0 md:pr-4">
+                        <FilterDropdown
+                            label={cms.level_label || "Course Level"}
+                            placeholder={cms.level_placeholder || "Select level"}
+                            options={cms.level_options || ["Beginner (A1-A2)", "Intermediate (B1-B2)", "Advanced (C1-C2)"]}
+                        />
                     </div>
 
                     {/* 2. Focus Area */}
-                    <div className="flex flex-1 flex-col border-b border-gray-100 pb-2 text-left md:border-b-0 md:border-r md:pb-0 md:px-4">
-                        <label className="text-xs font-bold text-[#0F172A]">Focus Area</label>
-                        <select className="mt-1 w-full appearance-none bg-transparent text-left text-sm text-gray-500 outline-none">
-                            <option value="">Select focus</option>
-                            <option value="general">General English</option>
-                            <option value="business">Business English</option>
-                            <option value="exam">IELTS/TOEFL Prep</option>
-                            <option value="kids">English for Kids</option>
-                        </select>
+                    <div className="flex flex-1 flex-col border-b border-gray-100 pb-2 md:border-b-0 md:border-r md:pb-0 md:px-4">
+                        <FilterDropdown
+                            label={cms.focus_label || "Focus Area"}
+                            placeholder={cms.focus_placeholder || "Select focus"}
+                            options={cms.focus_options || ["General English", "Business English", "IELTS/TOEFL Prep", "English for Kids"]}
+                        />
                     </div>
 
                     {/* 3. Schedule */}
-                    <div className="flex flex-1 flex-col border-b border-gray-100 pb-2 text-left md:border-b-0 md:border-r md:pb-0 md:px-4">
-                        <label className="text-xs font-bold text-[#0F172A]">Schedule</label>
-                        <select className="mt-1 w-full appearance-none bg-transparent text-left text-sm text-gray-500 outline-none">
-                            <option value="">Select time</option>
-                            <option value="morning">Morning</option>
-                            <option value="afternoon">Afternoon</option>
-                            <option value="evening">Evening</option>
-                            <option value="weekend">Weekend</option>
-                        </select>
+                    <div className="flex flex-1 flex-col border-b border-gray-100 pb-2 md:border-b-0 md:border-r md:pb-0 md:px-4">
+                        <FilterDropdown
+                            label={cms.schedule_label || "Schedule"}
+                            placeholder={cms.schedule_placeholder || "Select time"}
+                            options={cms.schedule_options || ["Morning", "Afternoon", "Evening", "Weekend"]}
+                        />
                     </div>
 
                     {/* 4. Start Date */}
-                    <div className="flex flex-1 flex-col text-left md:px-4">
-                        <label className="text-xs font-bold text-[#0F172A]">Start Date</label>
-                        <input
-                            type="date"
-                            className="mt-1 w-full text-left text-sm text-gray-500 outline-none"
-                            placeholder="Select start date"
+                    <div className="flex flex-1 flex-col md:px-4">
+                        <FilterDatePicker
+                            label={cms.start_label || "Start Date"}
+                            placeholder={cms.start_placeholder || "Select start date"}
                         />
                     </div>
 
@@ -67,7 +61,7 @@ export default function OnlineCoursesHero() {
                     <div className="flex justify-center md:justify-end">
                         <button
                             className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0057B7] text-white transition hover:bg-[#004494]"
-                            aria-label="Search"
+                            aria-label={cms.search_aria || "Search"}
                         >
                             <FontAwesomeIcon icon={faSearch} className="h-5 w-5" />
                         </button>

@@ -7,6 +7,8 @@ import {
   faChevronUp,
   faArrowRight
 } from "@fortawesome/free-solid-svg-icons";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 /* ---- Theme tokens (match/adjust as needed) ---- */
 const BLUE = "#135AA3";            // section background
@@ -53,7 +55,7 @@ function QAItem({ item, open, onToggle }) {
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left text-white"
+        className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-white"
         style={{
           background: BLUE_SOFT,
           border: `1px solid ${RING}`,
@@ -85,14 +87,29 @@ export default function FAQSectionEN() {
   const [openId, setOpenId] = useState(null);
   const [visible, setVisible] = useState(3);
   const [loaded, setLoaded] = useState(false);
+  const { data } = useApi("/courseenglish/home/cms");
+  const { data: faqsData } = useApi("/courseenglish/faqs");
+  const { language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const faqMeta = data?.home?.[language]?.faq ?? data?.home?.en?.faq;
+  const heading = faqMeta?.heading || (isArabic ? "الأسئلة والأجوبة" : "Questions & Answers");
+  const subheading =
+    faqMeta?.subheading ||
+    (isArabic
+      ? "نساعدك على اتخاذ القرار بثقة. هذه أكثر الأسئلة شيوعًا التي يطرحها الطلاب."
+      : "We help you decide with confidence. These are the most common questions prospective students ask us.");
+  const ctaText = faqMeta?.cta_text || (isArabic ? "هل لديك سؤال؟" : "Still have a question?");
+  const ctaUrl = faqMeta?.cta_url || "/contact-us";
+  const helpText = faqMeta?.help_text || (isArabic ? "نحن هنا لمساعدتك" : "We're here to help you.");
+  const showMoreLabel = faqMeta?.show_more_label || (isArabic ? "عرض المزيد" : "Show more");
 
   useEffect(() => {
     const normalize = (payload) =>
       payload.map((item, idx) => ({
         id: item.id ?? idx,
-        cat: item.category || "General",
-        q: item.question || "",
-        a: item.answer || "",
+        cat: isArabic ? item.ar_category || item.category || "General" : item.category || item.ar_category || "General",
+        q: isArabic ? item.ar_question || item.question || "" : item.question || item.ar_question || "",
+        a: isArabic ? item.ar_answer || item.answer || "" : item.answer || item.ar_answer || "",
       }));
 
     const load = async () => {
@@ -109,8 +126,21 @@ export default function FAQSectionEN() {
       setLoaded(true);
     };
 
+    if (faqsData?.faqs?.length) {
+      const normalized = normalize(faqsData.faqs);
+      setFaqs(normalized);
+      if (normalized && normalized.length) {
+        const cats = Array.from(new Set(normalized.map((f) => f.cat)));
+        setCategories(cats);
+        setCat(cats[0]);
+        setOpenId(normalized[0].id);
+      }
+      setLoaded(true);
+      return;
+    }
+
     load();
-  }, []);
+  }, [faqsData, isArabic]);
 
   const list = useMemo(() => faqs.filter((f) => f.cat === cat), [faqs, cat]);
 
@@ -124,13 +154,13 @@ export default function FAQSectionEN() {
   if (loaded && !faqs.length) return null;
 
   return (
-    <section dir="ltr" className="py-14 md:py-20" style={{ background: BLUE }}>
+    <section className="py-14 md:py-20" style={{ background: BLUE }}>
       <div className="px-4 md:px-10 xl:px-30 2xl:px-50 grid grid-cols-1 gap-10 px-4 md:grid-cols-2">
         {/* LEFT: Heading + filters + CTA */}
         <div className="order-1 md:order-none">
-          <h2 className="text-4xl font-extrabold text-white md:text-5xl">Questions & Answers</h2>
+          <h2 className="text-4xl font-extrabold text-white md:text-5xl">{heading}</h2>
           <p className="mt-4 max-w-xl text-white/80">
-            We help you decide with confidence. These are the most common questions prospective students ask us.
+            {subheading}
           </p>
 
           {categories.length ? (
@@ -144,8 +174,8 @@ export default function FAQSectionEN() {
           ) : null}
 
           <div className="mt-6 md:mt-16">
-            <h3 className="text-2xl font-bold text-white">Still have a question?</h3>
-            <p className="mt-1 text-white/80">We’re here to help you.</p>
+            <h3 className="text-2xl font-bold text-white">{ctaText}</h3>
+            <p className="mt-1 text-white/80">{helpText}</p>
 
             <button
               type="button"
@@ -153,7 +183,11 @@ export default function FAQSectionEN() {
               aria-label="Contact support"
               title="Contact support"
               style={{ boxShadow: SHADOW }}
-            // onClick={() => router.push('/contact')}
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.location.href = ctaUrl;
+                }
+              }}
             >
               <FontAwesomeIcon icon={faArrowRight} />
             </button>
@@ -178,7 +212,7 @@ export default function FAQSectionEN() {
               className="mt-2 w-full rounded-2xl bg-white px-2 py-4 text-center text-[15px] font-medium text-[#0F172A] transition hover:opacity-95"
               style={{ boxShadow: SHADOW }}
             >
-              Show more
+              {showMoreLabel}
             </button>
           )}
         </div>

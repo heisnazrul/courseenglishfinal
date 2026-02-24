@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { buildApiUrl } from "@/lib/courseenglishApi";
 
 const ROLE_TO_DASHBOARD = {
   admin: "/admin/dashboard",
@@ -28,17 +29,46 @@ export default function AuthShell({
   const [dashboardPath, setDashboardPath] = useState("/");
 
   useEffect(() => {
-    try {
-      const token = localStorage.getItem("auth_token");
-      const rawUser = localStorage.getItem("auth_user");
-      const user = rawUser ? JSON.parse(rawUser) : null;
-      if (token && user?.role) {
+    const run = async () => {
+      try {
+        const token = localStorage.getItem("auth_token");
+        const rawUser = localStorage.getItem("auth_user");
+        const user = rawUser ? JSON.parse(rawUser) : null;
+        if (!token || !user?.role) {
+          setAuthed(false);
+          return;
+        }
+
+        const tokenType = localStorage.getItem("auth_token_type") || "Bearer";
+        const meRes = await fetch(buildApiUrl("/auth/me"), {
+          headers: {
+            Accept: "application/json",
+            Authorization: `${tokenType} ${token}`,
+          },
+          cache: "no-store",
+        });
+
+        if (!meRes.ok) {
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("auth_token_type");
+          localStorage.removeItem("auth_user");
+          setAuthed(false);
+          return;
+        }
+
+        const meJson = await meRes.json();
+        const role = meJson?.user?.role || user.role;
+        if (meJson?.user) {
+          localStorage.setItem("auth_user", JSON.stringify(meJson.user));
+        }
         setAuthed(true);
-        setDashboardPath(getDashboardPath(user.role));
+        setDashboardPath(getDashboardPath(role));
+      } catch {
+        setAuthed(false);
       }
-    } catch {
-      setAuthed(false);
-    }
+    };
+
+    run();
   }, []);
 
   return (
@@ -49,13 +79,12 @@ export default function AuthShell({
       <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col items-center justify-center gap-10 px-4 py-12 lg:flex-row lg:gap-16">
         <div className="w-full max-w-md text-center">
           <Link href="/" className="inline-flex items-center gap-3">
-            <Image
+            <img
               src="/logo.png"
               alt="Course"
               width={150}
               height={42}
               className="h-30 w-auto"
-              priority
             />
           </Link>
           <h1 className="hidden md:block mt-5 text-3xl font-extrabold text-slate-900 sm:text-4xl">
@@ -73,7 +102,7 @@ export default function AuthShell({
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-2xl border border-[#E4EDF8] bg-white px-4 py-3 text-left shadow-sm"
+                className="rounded-2xl border border-[#E4EDF8] bg-white px-4 py-3  shadow-sm"
               >
                 <div className="text-xs font-semibold text-slate-500">
                   {item.label}

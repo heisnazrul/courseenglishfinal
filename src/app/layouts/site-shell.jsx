@@ -5,6 +5,8 @@ import DesktopHeader from "./header";
 import MobileHeader from "./mobileheader";
 import MobileBottomNav from "./mobilemanu";
 import Footer from "./footer";
+import { CourseEnglishSettingsProvider } from "@/lib/courseenglishSettings";
+import { CourseEnglishInteractionsProvider, useCourseEnglishInteractions } from "@/lib/courseenglishInteractions";
 
 const HIDE_CHROME_PREFIXES = [
   "/admin",
@@ -19,16 +21,37 @@ const HIDE_CHROME_PREFIXES = [
 export default function SiteShell({ children }) {
   const pathname = usePathname();
   const hideChrome = HIDE_CHROME_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const hideMobileChrome =
+    pathname.startsWith("/language-institutes/") ||
+    pathname.startsWith("/booking");
 
-  if (hideChrome) return children;
+  if (hideChrome) {
+    return (
+      <CourseEnglishSettingsProvider>
+        {children}
+      </CourseEnglishSettingsProvider>
+    );
+  }
+
+  return (
+    <CourseEnglishSettingsProvider>
+      <CourseEnglishInteractionsProvider>
+        <ShellContent hideMobileChrome={hideMobileChrome}>{children}</ShellContent>
+      </CourseEnglishInteractionsProvider>
+    </CourseEnglishSettingsProvider>
+  );
+}
+
+function ShellContent({ children, hideMobileChrome }) {
+  const { wishlistCount, compareCount } = useCourseEnglishInteractions();
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <DesktopHeader />
-      <MobileHeader />
+      {!hideMobileChrome && <MobileHeader />}
       {children}
-      <MobileBottomNav />
-      <Footer />
+      {!hideMobileChrome && <MobileBottomNav wishlistCount={wishlistCount} compareCount={compareCount} />}
+      {hideMobileChrome ? <div className="hidden lg:block"><Footer /></div> : <Footer />}
     </div>
   );
 }

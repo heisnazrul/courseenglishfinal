@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faStar as faStarRegular,
@@ -12,6 +12,9 @@ import {
   faChevronRight,
   faStar as faStarSolid,
 } from "@fortawesome/free-solid-svg-icons";
+import { formatCurrency, useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
+import { useCourseEnglishInteractions } from "@/lib/courseenglishInteractions";
 
 /* ---------------- Dummy data ---------------- */
 
@@ -127,13 +130,38 @@ const TABS = [
 
 /* ---------------- Card ---------------- */
 
-function InstituteCard({ item, style }) {
-  const filledStars = Math.round(item.rating);
+function InstituteCard({ item, style, currency = "SAR", isArabic = false, href }) {
+  const { isInWishlist, isInCompare, toggleWishlist, toggleCompare } = useCourseEnglishInteractions();
+  const interactionType = "language_courses";
+  const inWishlist = isInWishlist(interactionType, item.id);
+  const inCompare = isInCompare(interactionType, item.id);
+  const filledStars = Math.round(item.rating || 0);
   const totalStars = 5;
+  const tagLabel = item.tagLabel || "Top rated";
+  const discountLabel = item.discountLabel;
+  const currencyIcon = "/assets/sar.svg";
+  const currencySymbol = currency === "GBP" ? "£" : null;
+  const formatAmount = (value) => {
+    if (value === null || value === undefined) return null;
+    if (typeof value === "number") return value;
+    if (typeof value === "string") {
+      const match = value.replace(/,/g, "").match(/[\d.]+/);
+      return match ? Number(match[0]) : null;
+    }
+    return null;
+  };
+  const formatNumber = (value) =>
+    new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
 
+  const CardTag = href ? Link : "article";
+  const cardProps = href ? { href } : {};
   return (
-    <article
-      className="shrink-0 rounded-3xl bg-white"
+    <CardTag
+      {...cardProps}
+      className="shrink-0 rounded-3xl bg-white block"
       style={{ ...style, border: `1px solid ${TOKENS.border}` }}
     >
       <div className="relative m-4 overflow-hidden rounded-2xl bg-[#E7F0FB]">
@@ -148,10 +176,15 @@ function InstituteCard({ item, style }) {
 
         <button
           type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleWishlist(interactionType, item.id);
+          }}
           className="absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md"
         >
           <Image
-            src="/assets/icons/heart-regular-black.svg"
+            src={inWishlist ? "/assets/icons/heart-fill-black.svg" : "/assets/icons/heart-regular-black.svg"}
             alt="Wishlist"
             width={18}
             height={18}
@@ -160,10 +193,15 @@ function InstituteCard({ item, style }) {
         </button>
         <button
           type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleCompare(interactionType, item.id);
+          }}
           className="absolute left-4 top-15 grid h-9 w-9 place-items-center rounded-full bg-white text-slate-700 shadow-md"
         >
           <Image
-            src="/assets/icons/compare.svg"
+            src={inCompare ? "/assets/icons/selected-blue.svg" : "/assets/icons/compare.svg"}
             alt="Compare"
             width={18}
             height={18}
@@ -171,13 +209,17 @@ function InstituteCard({ item, style }) {
           />
         </button>
 
-        <div className="absolute right-4 top-4 rounded-md bg-[rgba(0,0,0,0.4)] px-3 py-1 text-xs font-semibold text-white backdrop-blur">
-          Top rated
-        </div>
+        {tagLabel ? (
+          <div className="absolute right-4 top-4 rounded-md bg-[rgba(0,0,0,0.4)] px-3 py-1 text-xs font-semibold text-white backdrop-blur">
+            {tagLabel}
+          </div>
+        ) : null}
 
-        <div className="absolute right-4 top-12 mt-1 rounded-md bg-[#E53935] px-3 py-1 text-xs font-semibold text-white">
-          20% OFF
-        </div>
+        {discountLabel ? (
+          <div className="absolute right-4 top-12 mt-1 rounded-md bg-[#E53935] px-3 py-1 text-xs font-semibold text-white">
+            {discountLabel}
+          </div>
+        ) : null}
       </div>
 
       <div className="px-6 pb-5">
@@ -191,37 +233,144 @@ function InstituteCard({ item, style }) {
           ))}
         </div>
 
-        <div className="mt-1 flex items-center gap-1 text-[13px] text-slate-600">
-          <span>{item.country}</span>
-          <span className="text-lg">{item.flag}</span>
+        <div className="mt-1 flex items-center gap-2 text-[13px] text-slate-600">
+          <span>{item.country || "United Kingdom"}</span>
+          {item.flag && (item.flag.startsWith("http") || item.flag.startsWith("/")) ? (
+            <img src={item.flag} alt={item.country || "Country"} className="h-4 w-4" />
+          ) : item.flag ? (
+            <span className="text-lg">{item.flag}</span>
+          ) : (
+            <span className="text-lg">🌍</span>
+          )}
         </div>
 
-        <h3 className="mt-1 text-left text-[18px] font-extrabold leading-snug text-slate-900">
+        <h3
+          className="mt-1 text-[18px] font-extrabold leading-snug text-slate-900"
+        >
           {item.name}
         </h3>
 
         <div className="mt-3">
           <span className="inline-flex rounded-full bg-[#EEF3FF] px-4 py-1 text-[13px] font-medium text-slate-700">
-            {item.courseType}
+            {item.courseType || "General English Course"}
           </span>
         </div>
 
-        <div className="mt-4 flex items-baseline gap-2 text-[14px] text-slate-700">
-          <span className="text-slate-400 line-through">{item.priceOld}</span>
-          <span className="font-semibold text-slate-900">{item.priceNew}</span>
-          <span className="text-slate-600">/ week</span>
+        <div className="mt-4 flex gap-2 text-[14px] text-slate-700 justify-center" dir="ltr">
+          {(() => {
+            const oldAmount = formatAmount(item.priceOldValue ?? item.priceOld);
+            if (!oldAmount) return null;
+            return (
+              <span className="inline-flex items-center gap-1 text-slate-400 line-through">
+                {currencySymbol ? (
+                  <span>{currencySymbol}</span>
+                ) : (
+                  <img
+                    src={currencyIcon}
+                    alt={currency}
+                    className="h-4 w-4 invert"
+                  />
+                )}
+                <span>{formatNumber(oldAmount)}</span>
+              </span>
+            );
+          })()}
+          <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
+            {currencySymbol ? (
+              <span>{currencySymbol}</span>
+            ) : (
+              <img
+                src={currencyIcon}
+                alt={currency}
+                className="h-4 w-4 invert"
+              />
+            )}
+            <span>
+              {(() => {
+                const newAmount = formatAmount(item.priceNewValue ?? item.priceNew);
+                return newAmount ? formatNumber(newAmount) : item.priceNew || "-";
+              })()}
+            </span>
+          </span>
+          <span className="text-slate-600">{isArabic ? "/ أسبوع" : "/ week"}</span>
         </div>
       </div>
-    </article>
+    </CardTag>
   );
 }
 
 /* ---------------- Slider ---------------- */
 
-export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
+export default function PartnerInstitutesSlider({ institutes: fallbackInstitutes = INSTITUTES }) {
   const viewportRef = useRef(null);
   const tabsScrollRef = useRef(null);
   const tabRefs = useRef({});
+  const { data: offersData } = useApi("/courseenglish/offers");
+  const { data: cmsData } = useApi("/courseenglish/home/cms");
+  const { currency, language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+
+  const offersTags = offersData?.language_course_tags ?? [];
+  const offersCourses = offersData?.language_courses ?? [];
+
+  const institutes = useMemo(() => {
+    if (!offersCourses.length) return fallbackInstitutes;
+    return offersCourses.map((course) => {
+      const priceNewValue =
+        currency === "SAR"
+          ? course.price_new_sar ?? course.price_new_gbp ?? course.price_new
+          : course.price_new_gbp ?? course.price_new_sar ?? course.price_new;
+      const priceOldValue =
+        currency === "SAR"
+          ? course.price_old_sar ?? course.price_old_gbp ?? course.price_old
+          : course.price_old_gbp ?? course.price_old_sar ?? course.price_old;
+      let discountLabel = null;
+      if (priceOldValue && priceNewValue && priceOldValue > priceNewValue) {
+        const discount = Math.round((1 - priceNewValue / priceOldValue) * 100);
+        if (discount > 0) discountLabel = `${discount}% OFF`;
+      }
+
+      const schoolName = course.school_name || course.name || course.ar_name;
+      const schoolAr = course.school_ar_name || course.ar_name || course.school_name;
+      const cityName =
+        course.city || course.city_name || (course.location ? course.location.split(",")[0]?.trim() : null);
+      const cityAr = course.city_ar_name || course.city_ar || course.city_name || cityName;
+      const displayName = isArabic
+        ? [schoolAr, cityAr, schoolName].filter(Boolean).join(" - ")
+        : [schoolName, cityName].filter(Boolean).join(" - ");
+
+      return {
+        id: course.id,
+        name: displayName,
+        slug: course.slug,
+        country: isArabic ? course.country_ar_name || course.country : course.country || course.country_ar_name,
+        flag: course.flag,
+        courseType: isArabic
+          ? course.course_type_ar_name || course.course_type
+          : course.course_type || course.course_type_ar_name,
+        priceNewValue,
+        priceOldValue,
+        rating: course.rating,
+        tagId: course.tag_id,
+        tagSlug: course.tag_slug,
+        tagLabel: isArabic ? course.tag_ar_name || course.tag : course.tag || course.tag_ar_name,
+        tag: course.tag_slug || course.tag,
+        discountLabel,
+        image: course.image || "/assets/hero.png",
+      };
+    });
+  }, [offersCourses, fallbackInstitutes, currency, isArabic]);
+
+  const tabs = useMemo(() => {
+    if (!offersTags.length) return TABS;
+    return [
+      { id: "all", label: isArabic ? "الكل" : "All" },
+      ...offersTags.map((tag) => ({
+        id: String(tag.id),
+        label: isArabic ? tag.ar_name || tag.name : tag.name || tag.ar_name,
+      })),
+    ];
+  }, [offersTags, isArabic]);
 
   const [cardW, setCardW] = useState(0);
   const [index, setIndex] = useState(0);
@@ -230,6 +379,24 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
     width: 0,
     left: 0,
   });
+
+  const cmsHome = cmsData?.home?.[language] ?? cmsData?.home?.en;
+  const cmsOffer = cmsData?.offer?.[language] ?? cmsData?.offer?.en;
+  const partnersMeta = cmsHome?.partners;
+  const offerHero = cmsOffer?.hero;
+  const mobileHeading = offerHero?.headline || (isArabic ? "أفضل العروض" : "Best Offers");
+  const desktopHeading =
+    partnersMeta?.heading || (isArabic ? "شركاؤنا حول العالم" : "Partner institutes around the world");
+  const viewAllLabel = partnersMeta?.view_all_label || (isArabic ? "عرض كل المعاهد" : "View all schools");
+  const viewAllUrl = partnersMeta?.view_all_url || "/language-institutes";
+
+  const filtered = useMemo(() => {
+    if (activeTab === "all") return institutes;
+    const tagId = Number(activeTab);
+    return institutes.filter(
+      (item) => item.tagId === tagId || item.tagSlug === activeTab || item.tag === activeTab
+    );
+  }, [institutes, activeTab]);
 
   // NEW: how many cards visible for current breakpoint
   const [visible, setVisible] = useState(3);
@@ -260,10 +427,13 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Filter by tab
-  const filtered = institutes.filter((inst) =>
-    activeTab === "all" ? true : inst.tag === activeTab
-  );
+  useEffect(() => {
+    if (!tabs.length) return;
+    if (!tabs.find((tab) => tab.id === activeTab)) {
+      setActiveTab(tabs[0].id);
+    }
+  }, [tabs, activeTab]);
+
   const len = filtered.length;
 
   /* ----- card width (responsive) ----- */
@@ -317,10 +487,11 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
     setIndex((i) => (i + 1 > maxIndex ? 0 : i + 1));
   };
 
+  const dir = isArabic ? 1 : -1;
   const trackStyle = {
     gap: `${GAP}px`,
     width: cardW ? `${len * cardW + (len - 1) * GAP}px` : "auto",
-    transform: `translateX(-${index * (cardW + GAP)}px)`,
+    transform: `translateX(${dir * index * (cardW + GAP)}px)`,
     transition: "transform 500ms ease",
   };
 
@@ -427,13 +598,13 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
           <div className="my-4 flex items-center justify-between">
             <div className="flex px-4 text-center">
               <h2 className="text-2xl font-extrabold leading-snug text-slate-900">
-                Best Offers
+                {mobileHeading}
               </h2>
             </div>
             <div className="flex items-center text-md font-semibold text-[#1F63AE]">
-              <button type="button" className="pb-1">
-                All schools
-              </button>
+              <Link href={viewAllUrl} className="pb-1">
+                {viewAllLabel}
+              </Link>
               <div className="text-lg">
                 <FontAwesomeIcon icon={faChevronRight} />
               </div>
@@ -478,7 +649,7 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
                 ref={tabsScrollRef}
                 className="flex gap-6 overflow-x-auto pb-2 text-sm font-medium text-slate-500 scrollbar-hide"
               >
-                {TABS.map((tab) => {
+                {tabs.map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (
                     <button
@@ -516,13 +687,13 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
         {/* ---------- DESKTOP HEADER ---------- */}
         <div className="hidden flex-col items-center text-center md:flex">
           <h2 className="text-3xl font-extrabold text-slate-900 sm:text-4xl">
-            Partner institutes around the world
+            {desktopHeading}
           </h2>
         </div>
 
         {/* DESKTOP TABS */}
         <div className="mt-8 hidden justify-center gap-8 text-sm font-medium text-slate-500 md:flex">
-          {TABS.map((tab) => {
+          {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -592,7 +763,14 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
           <div ref={viewportRef} className="mt-4 overflow-hidden">
             <div className="flex" style={trackStyle}>
               {filtered.map((inst) => (
-                <InstituteCard key={inst.id} item={inst} style={cardStyle} />
+                <InstituteCard
+                  key={inst.id}
+                  item={inst}
+                  style={cardStyle}
+                  currency={currency}
+                  isArabic={isArabic}
+                  href={inst.slug ? `/language-institutes/${inst.slug}?course_id=${inst.id}` : undefined}
+                />
               ))}
             </div>
           </div>
@@ -600,12 +778,12 @@ export default function PartnerInstitutesSlider({ institutes = INSTITUTES }) {
 
         {/* Bottom “View all schools” button (desktop) */}
         <div className="mt-8 hidden justify-center md:flex">
-          <button
-            type="button"
+          <Link
+            href={viewAllUrl}
             className="rounded-full bg-[#1F63AE] px-8 py-3 text-sm font-semibold text-white shadow-[0_10px_25px_rgba(31,99,174,0.4)] hover:brightness-110"
           >
-            View all schools
-          </button>
+            {viewAllLabel}
+          </Link>
         </div>
       </div>
     </section>

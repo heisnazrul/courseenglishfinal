@@ -1,9 +1,8 @@
 // components/MobileHeader.js
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBars,
@@ -21,6 +20,8 @@ import {
   faInstagram,
   faXTwitter,
 } from "@fortawesome/free-brands-svg-icons";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 function useDismiss(ref, onClose) {
   useEffect(() => {
@@ -48,12 +49,144 @@ const CHIPS = [
 ];
 
 export default function MobileHeader() {
+  const { data } = useApi("/courseenglish/home/branding");
+  const branding = data?.branding ?? {};
+  const mobile = branding.mobile ?? {};
+  const header = branding.header ?? {};
+  const { language: lang, setLanguage: setLang, currency: cur, setCurrency: setCur } =
+    useCourseEnglishSettings();
+  const arabicMap = useMemo(
+    () => ({
+      "Language Institutes": "معاهد اللغة",
+      "Summer Programs": "برامج الصيف",
+      "Online Courses": "الدورات الإلكترونية",
+      "University Admissions": "القبول الجامعي",
+      "Home": "الرئيسية",
+      "Contact Us": "اتصل بنا",
+      "FAQ": "الأسئلة الشائعة",
+      "Offers": "العروض",
+      "About Us": "من نحن",
+      "Team": "الفريق",
+      "Blog": "المدونة",
+      "English Language Schools": "مدارس اللغة الإنجليزية",
+      "Summer Program": "برنامج صيفي",
+      "University Admission": "القبول الجامعي",
+      "Privacy Policy": "سياسة الخصوصية",
+      "Terms & Conditions": "الشروط والأحكام",
+      "English": "الإنجليزية",
+      "Arabic": "العربية",
+    }),
+    []
+  );
+  const getLabel = (itemOrLabel) => {
+    const item = typeof itemOrLabel === "string" ? { label: itemOrLabel } : itemOrLabel;
+    const fallback = item?.label || item?.name || "";
+    if (lang === "ar") {
+      return (
+        item?.label_ar ||
+        item?.ar_label ||
+        item?.name_ar ||
+        item?.ar_name ||
+        arabicMap[fallback] ||
+        fallback
+      );
+    }
+    return item?.label_en || item?.en_label || fallback;
+  };
+  const promoText =
+    lang === "ar"
+      ? mobile.promo?.text_ar || mobile.promo?.ar_text || mobile.promo?.text || "عروضنا الحصرية تضمن أفضل الأسعار والخدمات. إذا وجدت سعرًا أو خدمة أفضل فسوف نطابقها."
+      : mobile.promo?.text || mobile.promo?.text_ar || "Our exclusive offers guarantee the best prices and services. If you find a better price or service, we’ll match it.";
+  const promoIcon = mobile.promo?.icon || "/assets/icons/dscount-top.svg";
+  const logoSrc = mobile.logo || header.logo?.main || "/logo-white.png";
+
+  const chips = useMemo(
+    () =>
+      (mobile.nav || CHIPS).map((chip) => ({
+        href: chip.url || chip.href,
+        label: chip.label,
+      })),
+    [mobile.nav]
+  );
+
+  const quickLinks = useMemo(
+    () =>
+      mobile.quick_links || [
+        { label: "Home", icon: "home", url: "/" },
+        { label: "Contact Us", icon: "phone", url: "/contact-us" },
+        { label: "FAQ", icon: "question", url: "/articles" },
+      ],
+    [mobile.quick_links]
+  );
+
+  const drawerLinks = useMemo(
+    () =>
+      mobile.drawer_links || [
+        { label: "Offers", url: "/offers" },
+        { label: "About Us", url: "/about-us" },
+        { label: "Team", url: "/team" },
+        { label: "Blog", url: "/articles" },
+        { label: "English Language Schools", url: "/language-institutes" },
+        { label: "Summer Program", url: "/summer-programs" },
+        { label: "University Admission", url: "/university-admissions" },
+      ],
+    [mobile.drawer_links]
+  );
+
+  const socialLinks = useMemo(
+    () =>
+      mobile.drawer_social || [
+        { platform: "linkedin", url: "#" },
+        { platform: "facebook", url: "#" },
+        { platform: "instagram", url: "#" },
+        { platform: "twitter", url: "#" },
+      ],
+    [mobile.drawer_social]
+  );
+
+  const legalLinks = useMemo(
+    () =>
+      mobile.drawer_legal || [
+        { label: "Privacy Policy", url: "/privacy" },
+        { label: "Terms & Conditions", url: "/terms" },
+      ],
+    [mobile.drawer_legal]
+  );
+
+  const defaultLanguages = useMemo(
+    () => [
+      { code: "en", label: "English", flag: "/assets/flags/gb.svg" },
+      { code: "ar", label: "Arabic", flag: "/assets/flags/sa.svg" },
+    ],
+    []
+  );
+  const languages = useMemo(
+    () =>
+      Array.isArray(header.languages) && header.languages.length
+        ? header.languages
+        : defaultLanguages,
+    [header.languages, defaultLanguages]
+  );
+
+  const defaultCurrencies = useMemo(
+    () => [
+      { code: "SAR", label: "Saudi Riyal", icon: "/assets/sar.svg" },
+      { code: "GBP", label: "British Pound", icon: "/assets/gbp.svg" },
+    ],
+    []
+  );
+  const currencies = useMemo(
+    () =>
+      Array.isArray(header.currencies) && header.currencies.length
+        ? header.currencies
+        : defaultCurrencies,
+    [header.currencies, defaultCurrencies]
+  );
+
   const [open, setOpen] = useState(false);
-  const [lang, setLang] = useState("en"); 
-  const [cur, setCur] = useState("sar");
   const [openLang, setOpenLang] = useState(false);
   const [openCur, setOpenCur] = useState(false);
-  const [activeChip, setActiveChip] = useState(CHIPS[0].href);
+  const [activeChip, setActiveChip] = useState(chips[0]?.href || "/");
   const chipsRef = useRef(null);
   const chipRefs = useRef({});
   const [thumb, setThumb] = useState({ width: 0, left: 0 });
@@ -78,6 +211,24 @@ export default function MobileHeader() {
 
   const panelRef = useRef(null);
   useDismiss(panelRef, () => setOpen(false));
+
+  useEffect(() => {
+    if (languages.length && !languages.find((item) => item.code === lang)) {
+      setLang(languages[0].code);
+    }
+  }, [languages, lang]);
+
+  useEffect(() => {
+    if (currencies.length && !currencies.find((item) => item.code === cur)) {
+      setCur(currencies[0].code);
+    }
+  }, [currencies, cur]);
+
+  useEffect(() => {
+    if (chips.length && !chips.find((chip) => chip.href === activeChip)) {
+      setActiveChip(chips[0].href);
+    }
+  }, [chips, activeChip]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -111,7 +262,7 @@ export default function MobileHeader() {
     const containerWidth = container.clientWidth;
     const targetCenter = target.offsetLeft + target.offsetWidth / 2;
     const scrollTo =
-      href === CHIPS[0].href ? 0 : targetCenter - containerWidth / 2;
+      href === (chips[0]?.href || "/") ? 0 : targetCenter - containerWidth / 2;
     const nextLeft = Math.max(0, scrollTo);
     container.scrollTo({
       left: nextLeft,
@@ -120,221 +271,237 @@ export default function MobileHeader() {
     requestAnimationFrame(() => computeThumb(nextLeft));
   };
 
+  const quickIconMap = {
+    home: faHouse,
+    phone: faPhone,
+    question: faCircleQuestion,
+    faq: faCircleQuestion,
+  };
+
+  const socialIconMap = {
+    linkedin: faLinkedinIn,
+    facebook: faFacebookF,
+    instagram: faInstagram,
+    twitter: faXTwitter,
+  };
+
   return (
     <>
-    <header className="block md:hidden w-full">
-      {/* Promo bar */}
-      <div className="flex justify-center items-center px-4  bg-[#1E6FBC] text-white text-sm leading-5">
-        <div className="px-4  text-center">
-         Our exclusive offers guarantee the best prices and services. If you find a better price or service, we’ll match it.
-        </div>
-        <div>
-          <Image
-            src="/assets/icons/dscount-top.svg"
-            alt="discount icon"
-            width={24}
-            height={24}
-            className="h-20 w-20"
-          />
-        </div>
-      </div>
-
-      {/* Main blue bar */}
-      <div className="bg-[#135FAE] text-white">
-        <div className="px-3 py-3 flex items-center justify-between">
-          {/* Hamburger */}
-          <button
-            type="button"
-            aria-label="Open menu"
-            onClick={() => setOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 ring-4 ring-white/10 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <FontAwesomeIcon icon={faBars} className="h-5 w-5" />
-          </button>
-
-          {/* Center logo */}
-          <div className="flex flex-col items-center">
-            <Image
-              src="/logo-white.png"
-              alt="Course"
-              width={110}
-              height={32}
-              className="h-12 w-auto"
-              priority
+      <header className="block md:hidden w-full">
+        {/* Promo bar */}
+        <div className="flex justify-center items-center px-4 py-3  bg-[#1E6FBC] text-white text-sm leading-5">
+          <div>
+            <img
+              src={promoIcon}
+              alt="discount icon"
+              className="h-10 w-10"
+              loading="lazy"
             />
           </div>
-
-          {/* WhatsApp */}
-          <Link
-            href="https://wa.me/0000000000"
-            aria-label="Contact via WhatsApp"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20  text-[#25D366] ring-4 ring-white/10 hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <FontAwesomeIcon icon={faWhatsapp} className="h-10 w-10 text-2xl text-white" />
-          </Link>
-        </div>
-
-        {/* Category chips */}
-        <div className="px-2 pb-5">
-          <div
-            className="chips-scroll relative flex gap-4 overflow-x-auto  pb-3"
-            ref={chipsRef}
-          >
-            {CHIPS.map((chip) => (
-              <Chip
-                key={chip.href}
-                href={chip.href}
-                active={activeChip === chip.href}
-                onClick={() => activateChip(chip.href)}
-                innerRef={(el) => {
-                  if (el) chipRefs.current[chip.href] = el;
-                }}
-              >
-                {chip.label}
-              </Chip>
-            ))}
-          </div>
-          <div className="relative mt-2 w-full">
-            <div
-              ref={trackRef}
-              className="pointer-events-none h-2.5 w-full rounded-full bg-[#2a7dc6]"
-            >
-              <div
-                className="absolute h-2.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.6)]"
-                style={{ width: `${thumb.width}px`, transform: `translateX(${thumb.left}px)` }}
-              />
-            </div>
+          <div className="px-4  text-center">
+            {promoText}
           </div>
         </div>
-      </div>
 
-      {/* Fullscreen drawer */}
-      {open && (
-        <div className="fixed inset-0 z-50 bg-[#135FAE] text-white">
-          {/* Close button row */}
-          <div className="px-3 py-3 flex justify-end">
+        {/* Main blue bar */}
+        <div className="bg-[#135FAE] text-white">
+          <div className="px-3 py-3 flex items-center justify-between">
+            {/* Hamburger */}
             <button
               type="button"
-              aria-label="Close menu"
-              onClick={() => setOpen(false)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/20 ring-4 ring-white/10 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              aria-label="Open menu"
+              onClick={() => setOpen(true)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 ring-4 ring-white/10 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
+              <FontAwesomeIcon icon={faBars} className="h-5 w-5" />
             </button>
+
+            {/* Center logo */}
+            <Link href="/" aria-label="Home" className="flex flex-col items-center">
+              <img
+                src={logoSrc}
+                alt="Course"
+                className="h-12 w-auto"
+                loading="lazy"
+              />
+            </Link>
+
+            {/* WhatsApp */}
+            <Link
+              href="https://wa.me/0000000000"
+              aria-label="Contact via WhatsApp"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20  text-[#25D366] ring-4 ring-white/10 hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <FontAwesomeIcon icon={faWhatsapp} className="h-10 w-10 text-2xl text-white" />
+            </Link>
           </div>
 
-          {/* Drawer content */}
-          <div
-            ref={panelRef}
-            className="px-3 pb-6 overflow-y-auto h-[calc(100vh-56px)]"
-          >
-            {/* Quick tiles */}
-            <div className="grid grid-cols-3 gap-3 mb-4">
-              <Tile href="/" label="Home" icon={faHouse} />
-              <Tile href="/contact" label="Contact Us" icon={faPhone} />
-              <Tile href="/faq" label="FAQ" icon={faCircleQuestion} />
+          {/* Category chips */}
+          <div className="px-2 pb-5">
+            <div
+              className="chips-scroll relative flex gap-4 overflow-x-auto  pb-3"
+              ref={chipsRef}
+            >
+              {chips.map((chip) => (
+                <Chip
+                  key={chip.href}
+                  href={chip.href}
+                  active={activeChip === chip.href}
+                  onClick={() => activateChip(chip.href)}
+                  innerRef={(el) => {
+                    if (el) chipRefs.current[chip.href] = el;
+                  }}
+                >
+                  {getLabel(chip)}
+                </Chip>
+              ))}
             </div>
-
-            {/* Menu list */}
-            <div className="space-y-2">
-              <MenuButton href="/offers">Offers</MenuButton>
-              <MenuButton href="/about-us">About Us</MenuButton>
-              <MenuButton href="/team">Team</MenuButton>
-              <MenuButton href="/blog">Blog</MenuButton>
-              <MenuButton href="/english-language-schools">
-                English Language Schools
-              </MenuButton>
-              <MenuButton href="/summer-program">
-                Summer Program
-              </MenuButton>
-              <MenuButton href="/university-admissions">
-                University Admission
-              </MenuButton>
-            </div>
-
-            {/* Language & Currency selectors */}
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {/* Language */}
-              <Dropdown
-                label={lang === "en" ? "English" : "Arabic"}
-                icon={
-                  <img
-                    src={lang === "en" ? "/assets/flags/gb.svg" : "/assets/flags/sa.svg"}
-                    alt=""
-                    className="h-4 w-6 rounded-[2px] ring-1 ring-white/20"
-                    style={{ height: "auto", width: "auto" }}
-                  />
-                }
-                open={openLang}
-                setOpen={(v) => {
-                  setOpenLang(v);
-                  if (v) setOpenCur(false);
-                }}
+            <div className="relative mt-2 w-full">
+              <div
+                ref={trackRef}
+                className="pointer-events-none h-2.5 w-full rounded-full bg-[#2a7dc6]"
               >
-                <DropdownOption
-                  onClick={() => setLang("en")}
-                  icon={<img src="/assets/flags/gb.svg" alt="" className="h-4 w-6 rounded-[2px]" style={{ height: "auto", width: "auto" }} />}
-                  label="English"
+                <div
+                  className="absolute h-2.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.6)]"
+                  style={{ width: `${thumb.width}px`, transform: `translateX(${thumb.left}px)` }}
                 />
-                <DropdownOption
-                  onClick={() => setLang("ar")}
-                  icon={<img src="/assets/flags/sa.svg" alt="" className="h-4 w-6 rounded-[2px]" style={{ height: "auto", width: "auto" }} />}
-                  label="Arabic"
-                />
-              </Dropdown>
-
-              {/* Currency */}
-              <Dropdown
-                label={cur.toUpperCase()}
-                icon={
-                  cur === "sar" ? (
-                    <img
-                      src="/assets/sar.svg"
-                      alt=""
-                      className="h-4 w-4"
-                    />
-                  ) : (
-                    <FontAwesomeIcon icon={faSterlingSign} className="h-4 w-4" />
-                  )
-                }
-                open={openCur}
-                setOpen={(v) => {
-                  setOpenCur(v);
-                  if (v) setOpenLang(false);
-                }}
-              >
-                <DropdownOption
-                  onClick={() => setCur("sar")}
-                  icon={<img src="/assets/sar-icn.svg" alt="" className="h-4 w-4" />}
-                  label="SAR"
-                />
-                <DropdownOption
-                  onClick={() => setCur("gbp")}
-                  icon={<FontAwesomeIcon icon={faSterlingSign} className="h-4 w-4" />}
-                  label="GBP"
-                />
-              </Dropdown>
-            </div>
-
-            {/* Social icons */}
-            <div className="mt-5 flex items-center gap-3 mx-auto justify-center">
-              <Social href="#" icon={faLinkedinIn} label="LinkedIn" />
-              <Social href="#" icon={faFacebookF} label="Facebook" />
-              <Social href="#" icon={faInstagram} label="Instagram" />
-              <Social href="#" icon={faXTwitter} label="X (Twitter)" />
-            </div>
-
-            {/* Footer links */}
-            <div className="mt-4 flex items-center justify-center gap-4 text-[12px] opacity-90">
-              <Link href="/privacy">Privacy Policy</Link>
-              <span>•</span>
-              <Link href="/terms">Terms &amp; Conditions</Link>
+              </div>
             </div>
           </div>
         </div>
-      )}
-    </header>
-    <style jsx>{`
+
+        {/* Fullscreen drawer */}
+        {open && (
+          <div className="fixed inset-0 z-50 bg-[#135FAE] text-white">
+            {/* Close button row */}
+            <div className="px-3 py-3 flex justify-end">
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setOpen(false)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/20 ring-4 ring-white/10 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Drawer content */}
+            <div
+              ref={panelRef}
+              className="px-3 pb-6 overflow-y-auto h-[calc(100vh-56px)]"
+            >
+              {/* Quick tiles */}
+              <div className="grid grid-cols-3 gap-3 mb-4">
+                {quickLinks.map((item) => (
+                  <Tile
+                    key={item.url || item.href || item.label}
+                    href={item.url || item.href || "#"}
+                    label={getLabel(item)}
+                    icon={quickIconMap[item.icon] || faCircleQuestion}
+                  />
+                ))}
+              </div>
+
+              {/* Menu list */}
+              <div className="space-y-2">
+                {drawerLinks.map((item) => (
+                  <MenuButton key={item.url || item.href || item.label} href={item.url || item.href || "#"}>
+                    {getLabel(item)}
+                  </MenuButton>
+                ))}
+              </div>
+
+              {/* Language & Currency selectors */}
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {/* Language */}
+                <Dropdown
+                  label={getLabel((languages.find((item) => item.code === lang) || languages[0])?.label || "English")}
+                  icon={
+                    <img
+                      src={(languages.find((item) => item.code === lang) || languages[0])?.flag || "/assets/flags/gb.svg"}
+                      alt=""
+                      className="h-4 w-6 rounded-[2px] object-cover ring-1 ring-white/20"
+                    />
+                  }
+                  open={openLang}
+                  setOpen={(v) => {
+                    setOpenLang(v);
+                    if (v) setOpenCur(false);
+                  }}
+                >
+                  {languages.map((item) => (
+                    <DropdownOption
+                      key={item.code}
+                      onClick={() => setLang(item.code)}
+                      icon={<img src={item.flag} alt="" className="h-4 w-6 rounded-[2px] object-cover" />}
+                      label={getLabel(item)}
+                    />
+                  ))}
+                </Dropdown>
+
+                {/* Currency */}
+                <Dropdown
+                  label={(currencies.find((item) => item.code === cur) || currencies[0])?.code || "SAR"}
+                  icon={
+                    (currencies.find((item) => item.code === cur) || currencies[0])?.icon ? (
+                      <img
+                        src={(currencies.find((item) => item.code === cur) || currencies[0])?.icon}
+                        alt=""
+                        className="h-4 w-4"
+                      />
+                    ) : (
+                      <FontAwesomeIcon icon={faSterlingSign} className="h-4 w-4" />
+                    )
+                  }
+                  open={openCur}
+                  setOpen={(v) => {
+                    setOpenCur(v);
+                    if (v) setOpenLang(false);
+                  }}
+                >
+                  {currencies.map((item) => (
+                    <DropdownOption
+                      key={item.code}
+                      onClick={() => setCur(item.code)}
+                      icon={
+                        item.icon ? (
+                          <img src={item.icon} alt="" className="h-4 w-4" />
+                        ) : (
+                          <FontAwesomeIcon icon={faSterlingSign} className="h-4 w-4" />
+                        )
+                      }
+                      label={item.code}
+                    />
+                  ))}
+                </Dropdown>
+              </div>
+
+              {/* Social icons */}
+              <div className="mt-5 flex items-center gap-3 mx-auto justify-center">
+                {socialLinks.map((item) => (
+                  <Social
+                    key={item.platform}
+                    href={item.url || "#"}
+                    icon={socialIconMap[item.platform] || faLinkedinIn}
+                    label={item.platform}
+                  />
+                ))}
+              </div>
+
+              {/* Footer links */}
+              <div className="mt-4 flex items-center justify-center gap-4 text-[12px] opacity-90">
+                {legalLinks.map((item, idx) => (
+                  <span key={item.url || item.label} className="flex items-center gap-4">
+                    <Link href={item.url || "#"}>{getLabel(item)}</Link>
+                    {idx < legalLinks.length - 1 ? <span>•</span> : null}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+      <style jsx>{`
       .chips-scroll {
         scrollbar-width: none;
       }
@@ -354,9 +521,8 @@ function Chip({ href, children, active, onClick, innerRef }) {
       href={href}
       onClick={onClick}
       ref={innerRef}
-      className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold focus:outline-none ${
-        active ? "bg-white/15 text-white " : "bg-transparent text-white"
-      }`}
+      className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold focus:outline-none ${active ? "bg-white/15 text-white " : "bg-transparent text-white"
+        }`}
     >
       {children}
     </Link>
@@ -379,22 +545,23 @@ function MenuButton({ href, children }) {
   return (
     <Link
       href={href}
-      className="flex items-center justify-between rounded-xl bg-white/10 px-4 py-3 text-[15px] ring-4 ring-white/20 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      className="flex items-center rounded-xl bg-white/10 px-4 py-3 text-[15px] hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
     >
-      <span>{children}</span>
+      <span className=" w-full">{children}</span>
     </Link>
   );
 }
 
 function Dropdown({ label, icon, open, setOpen, children }) {
   return (
-    <div className="relative">
+    <div className="relative z-[60]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between rounded-lg bg-white/10 px-3 py-3 ring-1 ring-white/15 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
         aria-haspopup="listbox"
         aria-expanded={open}
+        dir="ltr"
       >
         <span className="inline-flex items-center gap-2 text-sm">
           {icon}
@@ -406,7 +573,7 @@ function Dropdown({ label, icon, open, setOpen, children }) {
         />
       </button>
       {open && (
-        <div className="absolute left-0 right-0 mt-1 overflow-hidden rounded-lg bg-white text-slate-800 shadow-lg ring-1 ring-black/10 z-10">
+        <div className="absolute left-0 right-0 mt-1 overflow-hidden rounded-lg bg-white text-slate-800 shadow-lg ring-1 ring-black/10 z-[9999]">
           {children}
         </div>
       )}

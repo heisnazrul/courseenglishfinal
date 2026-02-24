@@ -5,7 +5,15 @@ import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faFilter } from "@fortawesome/free-solid-svg-icons";
 
-export default function SectionWithFilter({ title, subtitle, link, data, CardComponent, dataKey = "item" }) {
+export default function SectionWithFilter({
+    title,
+    subtitle,
+    link,
+    data,
+    CardComponent,
+    dataKey = "item",
+    labels = {},
+}) {
     const [filter, setFilter] = useState("all"); // 'all' | 'discounted'
 
     // Filter Logic
@@ -39,7 +47,7 @@ export default function SectionWithFilter({ title, subtitle, link, data, CardCom
                                     : "text-slate-500 hover:bg-slate-50"
                                 }`}
                         >
-                            All Offers
+                            {labels.all || "All Offers"}
                         </button>
                         <button
                             onClick={() => setFilter("discounted")}
@@ -49,7 +57,7 @@ export default function SectionWithFilter({ title, subtitle, link, data, CardCom
                                 }`}
                         >
                             <FontAwesomeIcon icon={faFilter} className="w-3" />
-                            Discounted Only
+                            {labels.discounted || "Discounted Only"}
                         </button>
                     </div>
 
@@ -58,7 +66,7 @@ export default function SectionWithFilter({ title, subtitle, link, data, CardCom
                             href={link}
                             className="hidden md:flex items-center gap-2 font-bold text-[#0057B7] hover:text-[#004494]"
                         >
-                            <span>View All</span>
+                            <span>{labels.viewAll || "View All"}</span>
                             <FontAwesomeIcon icon={faArrowRight} className="transition-transform group-hover:translate-x-1" />
                         </Link>
                     )}
@@ -75,12 +83,12 @@ export default function SectionWithFilter({ title, subtitle, link, data, CardCom
 
             {filteredData.length === 0 && (
                 <div className="text-center py-12 bg-slate-50 rounded-2xl">
-                    <p className="text-slate-500">No items match the selected filter.</p>
+                    <p className="text-slate-500">{labels.empty || "No items match the selected filter."}</p>
                     <button
                         onClick={() => setFilter("all")}
                         className="mt-2 text-[#0057B7] font-bold hover:underline"
                     >
-                        Clear Filter
+                        {labels.clear || "Clear Filter"}
                     </button>
                 </div>
             )}

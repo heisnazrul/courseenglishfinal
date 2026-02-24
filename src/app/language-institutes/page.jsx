@@ -1,78 +1,198 @@
-import Link from "next/link";
+"use client";
+
+import { useMemo, useState, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import LanguageInstitutesHero from "@/app/components/LanguageInstitutesHero";
 import LanguageInstitutesSidebar from "@/app/components/LanguageInstitutesSidebar";
 import InstituteCard from "@/app/components/InstituteCard";
+import SortDropdown from "@/app/components/SortDropdown";
+import MobileInstituteFilters from "@/app/components/MobileInstituteFilters";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
-// Import mock data
-import institutes from "@/data/mocks/institutes.json";
+// Fallback mock data
+import mockInstitutes from "@/data/mocks/institutes.json";
 
-export default function LanguageInstitutesPage() {
+const PAGE_SIZE = 12;
+
+function LanguageInstitutesPageInner() {
+    const searchParams = useSearchParams();
+    const queryString = searchParams.toString();
+    const selectedWeeksParam = searchParams.get("weeks");
+    const selectedStartDateParam = searchParams.get("start_date");
+    const { data, loading } = useApi(`/courseenglish/language-institutes?per_page=200&${queryString}`);
+    const { data: cms } = useApi("/courseenglish/language-institutes/cms");
+    const { currency, isArabic } = useCourseEnglishSettings();
+
+    // ── All courses from API (or fallback) ────────────────────────
+    const allCourses = useMemo(() => {
+        const api = data?.courses ?? [];
+        return api.length ? api : mockInstitutes;
+    }, [data]);
+
+    // Tags from API
+    const tags = data?.tags ?? [];
+
+    // ── Sidebar filter state ──────────────────────────────────────
+    const [filters, setFilters] = useState({
+        accommodation: null,
+        pickup: null,
+        insurance: null,
+    });
+
+    // ── Sort state ────────────────────────────────────────────────
+    const [sortTag, setSortTag] = useState(null);
+    const [sortPrice, setSortPrice] = useState(null); // "asc" | "desc" | null
+
+    const handleSortChange = useCallback(({ tag, priceDirection }) => {
+        setSortTag(tag);
+        setSortPrice(priceDirection);
+    }, []);
+
+    // ── Load More state ───────────────────────────────────────────
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+    // ── Derive filtered + sorted list ─────────────────────────────
+    const processedCourses = useMemo(() => {
+        let list = [...allCourses];
+
+        // Sidebar boolean filters
+        if (filters.accommodation === true) {
+            list = list.filter((c) => c.has_accommodation === true);
+        }
+        if (filters.pickup === true) {
+            list = list.filter((c) => c.has_pickup === true);
+        }
+        if (filters.insurance === true) {
+            list = list.filter((c) => c.has_insurance === true);
+        }
+
+        // Tag filter
+        if (sortTag) {
+            list = list.filter((c) => c.tag === sortTag);
+        }
+
+        // Price sort
+        if (sortPrice) {
+            const priceKey = currency === "SAR" ? "price_sar" : "price_gbp";
+            list.sort((a, b) => {
+                const pa = Number(a[priceKey] ?? a.price ?? 0);
+                const pb = Number(b[priceKey] ?? b.price ?? 0);
+                return sortPrice === "asc" ? pa - pb : pb - pa;
+            });
+        }
+
+        return list;
+    }, [allCourses, filters, sortTag, sortPrice, currency]);
+
+    // Visible slice
+    const visibleCourses = processedCourses.slice(0, visibleCount);
+    const hasMore = visibleCount < processedCourses.length;
+
+    // Reset visible count when filters change
+    const handleFiltersChange = useCallback((newFilters) => {
+        setFilters(newFilters);
+        setVisibleCount(PAGE_SIZE);
+    }, []);
+
+    // CMS-driven text with fallbacks
+    const headingText = isArabic
+        ? (cms?.ar?.heading || `${processedCourses.length} دورة متاحة بناءً على اختيارك`)
+        : (cms?.en?.heading || `${processedCourses.length} courses available based on your choice`);
+    const subheadingText = isArabic
+        ? (cms?.ar?.subheading || "الخطوة 1: اختر الدورة المناسبة لك")
+        : (cms?.en?.subheading || "Step 1: Choose the right course for you");
+    const loadMoreText = isArabic ? "عرض المزيد" : "Load More";
+    const noMatchText = isArabic ? "لا توجد دورات تطابق الفلاتر" : "No courses match your filters";
+    const noMatchHint = isArabic ? "جرب تعديل خيارات الفلترة أو الترتيب" : "Try adjusting the sidebar or sort options";
+
     return (
-        // Updated background color to #F0F7FC to match Hero's bottom gradient
-        <main dir="ltr" className="min-h-screen bg-[#F0F7FC]">
-            <LanguageInstitutesHero />
+        <main className="min-h-screen bg-[#F0F7FC]">
+            <div className="hidden md:block">
+                <LanguageInstitutesHero cms={cms} />
+            </div>
 
             <div className="container mx-auto px-4 py-8">
+                <MobileInstituteFilters
+                    totalCount={processedCourses.length}
+                    tags={tags}
+                    onSortChange={handleSortChange}
+                />
 
-                {/* Header / Stats - Moved OUTSIDE the grid to span full width */}
-                <div className="mb-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200/60 pb-6 md:flex-row md:items-end">
+                {/* Header / Stats */}
+                <div className="relative z-20 mb-8 hidden flex-col items-start justify-between gap-4 border-b border-gray-200/60 pb-6 md:flex md:flex-row md:items-end">
                     <div>
                         <h2 className="text-2xl font-extrabold text-[#0F172A] md:text-3xl">
-                            {institutes.length} institutes available based on your choice
+                            {headingText}
                         </h2>
-                        <p className="mt-2 text-base font-medium text-slate-500">Step 1: Choose the right institute for you</p>
+                        <p className="mt-2 text-xl md:text-2xl font-medium text-slate-500">{subheadingText}</p>
                     </div>
 
                     {/* Sort Dropdown */}
-                    <div className="flex items-center gap-3">
-                        <span className="text-sm font-medium text-slate-500">Sort by:</span>
-                        <div className="relative">
-                            <select className="appearance-none rounded-lg border border-gray-200 bg-white pl-4 pr-10 py-2.5 text-sm font-bold text-slate-700 shadow-sm outline-none transition hover:border-[#0057B7] focus:border-[#0057B7] focus:ring-1 focus:ring-[#0057B7]">
-                                <option>Most Popular</option>
-                                <option>Price: Low to High</option>
-                                <option>Price: High to Low</option>
-                                <option>Rating</option>
-                            </select>
-                            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="h-4 w-4">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
+                    <SortDropdown tags={tags} onSortChange={handleSortChange} />
                 </div>
 
                 {/* Main Content Grid */}
-                <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
                     {/* Sidebar - 1 Column */}
-                    <div className="lg:col-span-1 h-fit">
-                        <LanguageInstitutesSidebar />
+                    <div className="hidden lg:block lg:col-span-1 h-fit">
+                        <LanguageInstitutesSidebar
+                            filters={filters}
+                            onFiltersChange={handleFiltersChange}
+                        />
                     </div>
 
                     {/* Cards Grid - 3 Columns */}
                     <div className="lg:col-span-3">
-                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                            {institutes.map((institute) => (
-                                <InstituteCard key={institute.id} institute={institute} />
-                            ))}
-                            {/* Repeat mock data for demo */}
-                            {institutes.map((institute) => (
-                                <InstituteCard key={`copy-${institute.id}`} institute={institute} />
-                            ))}
-                        </div>
+                        {loading ? (
+                            <div className="flex justify-center py-20">
+                                <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0057B7] border-t-transparent" />
+                            </div>
+                        ) : visibleCourses.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-20 text-center">
+                                <p className="text-lg font-semibold text-slate-600">{noMatchText}</p>
+                                <p className="mt-2 text-sm text-slate-400">{noMatchHint}</p>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                {visibleCourses.map((course) => (
+                                    <InstituteCard
+                                        key={course.id}
+                                        institute={course}
+                                        searchParamsOverride={{
+                                            weeks: selectedWeeksParam,
+                                            start_date: selectedStartDateParam,
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                        )}
 
                         {/* Load More Button */}
-                        <div className="mt-12 flex justify-center">
-                            <button className="flex items-center gap-2 rounded-full border-2 border-[#0057B7] bg-transparent px-8 py-3 font-bold text-[#0057B7] transition hover:bg-[#0057B7] hover:text-white">
-                                <span>Load More</span>
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                                </svg>
-                            </button>
-                        </div>
+                        {!loading && hasMore && (
+                            <div className="mt-12 flex justify-center">
+                                <button
+                                    className="flex items-center gap-2 rounded-full border-2 border-[#0057B7] bg-transparent px-8 py-3 font-bold text-[#0057B7] transition hover:bg-[#0057B7] hover:text-white"
+                                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                                >
+                                    <span>{loadMoreText}</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
         </main>
+    );
+}
+
+export default function LanguageInstitutesPage() {
+    return (
+        <Suspense fallback={null}>
+            <LanguageInstitutesPageInner />
+        </Suspense>
     );
 }

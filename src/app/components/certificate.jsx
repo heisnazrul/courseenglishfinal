@@ -1,9 +1,10 @@
 // components/CertificatesSection.js
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import Image from "next/image";
+import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useApi } from "@/lib/courseenglishApi";
+import { useCourseEnglishSettings } from "@/lib/courseenglishSettings";
 
 const certificates = [
   {
@@ -26,6 +27,29 @@ const certificates = [
 export default function CertificatesSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const sliderRef = useRef(null);
+  const { data } = useApi("/courseenglish/home/cms");
+  const { data: certData } = useApi("/courseenglish/certificates");
+  const { language } = useCourseEnglishSettings();
+  const isArabic = language === "ar";
+  const meta = data?.home?.[language]?.certificates_meta ?? data?.home?.en?.certificates_meta;
+  const heading =
+    meta?.heading || (isArabic ? "نحن معتمدون من العديد من المؤسسات" : "We are accredited by many institutions");
+  const subheading =
+    meta?.subheading ||
+    (isArabic
+      ? "نفخر بشراكاتنا مع أبرز معاهد اللغة الإنجليزية والمؤسسات التعليمية المعتمدة حول العالم."
+      : "We are proud of our partnerships with leading English language institutes and accredited educational organizations around the world.");
+
+  const certificateItems = useMemo(() => {
+    const apiItems = certData?.certificates ?? [];
+    if (!apiItems.length) return certificates;
+    return apiItems.map((item, idx) => ({
+      id: item.id ?? idx,
+      image: item.image || item.certificate_image,
+      title: isArabic ? item.ar_title || item.title || "Certification" : item.title || item.ar_title || "Certification",
+      link: item.link || item.certification_link || "#",
+    }));
+  }, [certData, isArabic]);
 
   const VISIBLE_DESKTOP = 2;
 
@@ -33,8 +57,8 @@ export default function CertificatesSection() {
   const getVisibleCertificates = (visibleCount) => {
     const items = [];
     for (let i = 0; i < visibleCount; i++) {
-      const idx = (activeIndex + i) % certificates.length;
-      items.push(certificates[idx]);
+      const idx = (activeIndex + i) % certificateItems.length;
+      items.push(certificateItems[idx]);
     }
     return items;
   };
@@ -54,18 +78,18 @@ export default function CertificatesSection() {
   // AUTO SLIDE every 4 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % certificates.length);
+      setActiveIndex((prev) => (prev + 1) % certificateItems.length);
 
       if (sliderRef.current) {
         sliderRef.current.scrollTo({
-          left: ((activeIndex + 1) % certificates.length) * 280,
+          left: ((activeIndex + 1) % certificateItems.length) * 280,
           behavior: "smooth",
         });
       }
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [activeIndex]);
+  }, [activeIndex, certificateItems.length]);
 
   return (
     <>
@@ -90,12 +114,11 @@ export default function CertificatesSection() {
                       }`}
                     >
                       <div className="relative h-60 rounded-2xl overflow-hidden bg-white flex items-center justify-center">
-                        <Image
+                        <img
                           src={item.image}
                           alt={item.title}
-                          fill
-                          sizes="(min-width: 1024px) 40vw, 100vw"
-                          className="object-contain p-2 md:p-2"
+                          className="h-full w-full object-contain p-2 md:p-2"
+                          loading="lazy"
                         />
                       </div>
                       <p className="my-2 text-center text-md font-semibold text-slate-900">
@@ -108,7 +131,7 @@ export default function CertificatesSection() {
 
               {/* Desktop Dots */}
               <div className="mt-4 flex justify-center gap-1.5">
-                {certificates.map((_, idx) => (
+                {certificateItems.map((_, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -126,17 +149,13 @@ export default function CertificatesSection() {
             </div>
 
             {/* RIGHT — Text */}
-            <div className="order-1 md:order-2 w-full md:w-2/5 text-left">
+            <div className="order-1 md:order-2 w-full md:w-2/5">
               <h2 className="text-2xl xl:text-4xl 2xl:text-5xl font-extrabold text-slate-900 leading-tight">
-                We are accredited
-                <br />
-                by many institutions
+                {heading}
               </h2>
 
               <p className="mt-4 text-sm md:text-base text-slate-700 leading-relaxed max-w-md">
-                We are proud of our partnerships with leading English language
-                institutes and accredited educational organizations around the
-                world.
+                {subheading}
               </p>
             </div>
           </div>
@@ -151,7 +170,7 @@ export default function CertificatesSection() {
         {/* Heading */}
         <div className="px-4 text-center mb-4">
           <h2 className="text-2xl font-extrabold text-slate-900 leading-snug">
-            We are accredited by many institutions
+            {heading}
           </h2>
         </div>
 
@@ -161,7 +180,7 @@ export default function CertificatesSection() {
             ref={sliderRef}
             className="flex gap-3 overflow-x-auto snap-x snap-mandatory px-2 pb-4 scrollbar-hide"
           >
-            {certificates.map((item, idx) => {
+            {certificateItems.map((item, idx) => {
               const Card = item.link ? Link : "div";
               return (
                 <Card
@@ -170,11 +189,11 @@ export default function CertificatesSection() {
                   className="min-w-[260px] snap-center bg-white p-2 "
                 >
                   <div className="relative h-52 w-full rounded-2xl overflow-hidden bg-white">
-                    <Image
+                    <img
                       src={item.image}
                       alt={item.title}
-                      fill
-                      className="object-contain p-3"
+                      className="h-full w-full object-contain p-3"
+                      loading="lazy"
                     />
                   </div>
 
@@ -188,7 +207,7 @@ export default function CertificatesSection() {
 
           {/* Mobile Dots */}
           <div className="mt-1 flex justify-center gap-1.5">
-            {certificates.map((_, idx) => (
+            {certificateItems.map((_, idx) => (
               <button
                 key={idx}
                 onClick={() => handleDotClick(idx)}
